@@ -54,9 +54,23 @@ def ya_clasificadas():
     return nombres
 
 
+def valores_admin_conocidos():
+    """Valores ya usados en cada columna administrativa (para autocompletar)."""
+    valores = {col: set() for col in ci.COLUMNAS_ADMINISTRATIVAS}
+    if OUTPUT_CSV.exists():
+        with open(OUTPUT_CSV, encoding="utf-8-sig", newline="") as f:
+            reader = csv.DictReader(f, delimiter=";")
+            for r in reader:
+                for col in ci.COLUMNAS_ADMINISTRATIVAS:
+                    v = (r.get(col) or "").strip()
+                    if v:
+                        valores[col].add(v)
+    return {col: sorted(vs) for col, vs in valores.items()}
+
+
 @app.get("/")
 def index():
-    html = (SCRIPT_DIR / "index.html").read_text(encoding="utf-8")
+    html = (SCRIPT_DIR / "index_iteracion2.html").read_text(encoding="utf-8")
     return app.response_class(html, mimetype="text/html")
 
 
@@ -88,11 +102,13 @@ def vocab():
             "vocab": ref["vocab"],
             "gestos": [g["gesto"] for g in ref["gestos"]],
             "categoria1": sorted({p[0] for p in ci.build_categoria_paths(ref["categoria_tree"]) if p}),
+            "categoria_tree": ref["categoria_tree"],
             "personajes": ref["personajes"],
             "simbolos": ref["simbolos"],
             "descriptores": ref["descriptores"],
             "objetos": ref["objetos"],
             "columnas_administrativas": ci.COLUMNAS_ADMINISTRATIVAS,
+            "valores_admin": valores_admin_conocidos(),
         }
     )
 
@@ -169,4 +185,4 @@ if __name__ == "__main__":
         print("[!] ANTHROPIC_API_KEY no esta configurada como variable de entorno.")
         print("    Podes pegarla directamente en la pagina web cuando la abras.")
     print("Abri http://127.0.0.1:5000 en tu navegador")
-    app.run(debug=True, port=5000)
+    app.run(debug=True, port=5000, threaded=True)

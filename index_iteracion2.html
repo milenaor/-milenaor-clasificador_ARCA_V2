@@ -1,0 +1,1178 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Clasificador ARCA - Iteración 2</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600;700&family=Poppins:wght@300;400;500;600&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    /* Paleta: Midnight navy / Fresco Blue / Terracotta / Olive Green / Cream / Antique Gold */
+    --navy: #223348;
+    --fresco: #7397A8;
+    --terracotta: #C97B5A;
+    --olive: #53694D;
+    --cream: #F6F0E6;
+    --gold: #AB8A3B;
+
+    --bg: var(--cream);
+    --panel: #ffffff;
+    --ink: var(--navy);
+    --muted: #5c6f78;
+    --border: #ded2ba;
+    --accent: var(--terracotta);
+    --accent-ink: #ffffff;
+    --ok: var(--olive);
+    --warn: var(--gold);
+    --err: #a8402e;
+
+    --font-serif: "Playfair Display", Georgia, "Iowan Old Style", "Palatino Linotype", serif;
+    --font-sans: "Poppins", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: var(--font-sans);
+    background: var(--bg);
+    color: var(--ink);
+  }
+  h1, h2, h3, legend, .filename { font-family: var(--font-serif); }
+  header {
+    background: var(--navy);
+    color: #ffffff;
+    padding: 1.25rem 1.5rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    justify-content: space-between;
+    align-items: center;
+  }
+  header h1 { margin: 0; font-size: 1.3rem; font-weight: 600; }
+  header p { margin: 0; font-size: 0.9rem; opacity: 0.85; }
+  #status-bar { display: flex; align-items: center; }
+  .dot { width: 11px; height: 11px; border-radius: 50%; display: inline-block; background: #5c6f78; }
+  .dot.ok { background: #8fbf85; }
+  .dot.err { background: #e2a08e; }
+  main { max-width: 1180px; margin: 0 auto; padding: 1.25rem; }
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 16px; box-shadow: 0 18px 50px rgba(34,28,20,0.08); padding: 1rem; }
+  #aviso {
+    background: #FBF3DE;
+    border: 1px solid #e3cf94;
+    border-radius: 14px;
+    padding: 1rem 1.1rem;
+    margin-bottom: 1.2rem;
+    color: var(--ink);
+  }
+  #aviso h2 { margin: 0 0 0.3rem; font-size: 1.1rem; color: var(--navy); }
+  #aviso .aviso-sub { margin: 0 0 0.9rem; font-size: 0.85rem; opacity: 0.9; }
+  #aviso .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0.75rem; }
+  #aviso .step { background: #fffdf6; border: 1px solid #e3cf94; border-radius: 12px; padding: 0.75rem 0.85rem; }
+  #aviso .step .step-num {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 22px; height: 22px; border-radius: 50%; background: var(--terracotta); color: #fff;
+    font-family: var(--font-serif); font-size: 0.78rem; font-weight: 700; margin-bottom: 0.4rem;
+  }
+  #aviso .step p { margin: 0; font-size: 0.82rem; line-height: 1.35; color: var(--ink); }
+  #aviso .aviso-foot { margin: 0.9rem 0 0; font-size: 0.76rem; opacity: 0.85; }
+  #dropzone {
+    border: 2px dashed var(--border);
+    background: #fffdf7;
+    border-radius: 16px;
+    text-align: center;
+    padding: 2rem 1rem;
+    cursor: pointer;
+    transition: border-color .15s, background .15s;
+    color: var(--muted);
+  }
+  #dropzone.drag { border-color: var(--accent); background: #fff5ea; }
+  #dropzone strong { display: block; font-size: 1rem; margin-bottom: 0.5rem; }
+  #toolbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.75rem; margin: 1rem 0; }
+  .toolbar-left { display:flex; flex-wrap: wrap; gap:0.75rem; align-items:center; }
+  button { font: inherit; border: none; border-radius: 10px; padding: 0.7rem 1rem; cursor: pointer; background: var(--accent); color: var(--accent-ink); transition: transform .15s ease, opacity .15s ease; }
+  button.secondary { background: var(--panel); color: var(--ink); border: 1px solid var(--border); }
+  button.small { padding: 0.55rem 0.9rem; font-size: 0.9rem; }
+  button:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+  #grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 1rem; }
+  .card { border-radius: 18px; overflow: hidden; border: 1px solid var(--border); background: var(--panel); display: flex; flex-direction: column; }
+  .thumb-row { display: flex; gap: 1rem; padding: 1rem; align-items: center; border-bottom: 1px solid var(--border); }
+  .thumb { width: 90px; height: 90px; object-fit: cover; border-radius: 14px; background: #f4f0e8; }
+  .meta { min-width: 0; flex: 1; }
+  .filename { font-weight: 700; font-size: 0.94rem; word-break: break-word; }
+  .badge { display:inline-flex; align-items:center; justify-content:center; border-radius:999px; padding:0.22rem 0.7rem; font-size:0.76rem; line-height:1; color:#fff; margin-top:0.4rem; }
+  .badge.pendiente { background: var(--muted); }
+  .badge.clasificando { background: var(--warn); }
+  .badge.listo { background: var(--fresco); }
+  .badge.guardado { background: var(--ok); }
+  .badge.error { background: var(--err); }
+  .badge.duplicado { background: var(--navy); }
+  .toggle-link { display:inline-block; margin-top:0.65rem; color: var(--accent); cursor:pointer; font-size:0.82rem; }
+  .body { display:none; padding: 1rem; gap: 1rem; flex-direction: column; }
+  .card.expanded .body { display:flex; }
+  .field { margin-bottom: 0.75rem; }
+  .field label { display:block; margin-bottom:0.25rem; font-size:0.78rem; color:var(--muted); }
+  .field input[type=text], .field select, .field textarea { width:100%; font:inherit; border:1px solid var(--border); border-radius:10px; padding:0.65rem 0.75rem; background:#fff; color:var(--ink); }
+  .field textarea { resize:vertical; min-height:82px; }
+  .field.checkbox { display:flex; align-items:center; gap:0.5rem; }
+  .field.checkbox label { margin:0; color:var(--ink); font-size:0.88rem; }
+  fieldset { border:1px solid var(--border); border-radius:14px; padding:0.95rem; margin:0; }
+  legend { font-size:0.82rem; font-weight:700; color:var(--accent); padding:0 0.25rem; }
+  .checkbox-grid { display:grid; grid-template-columns:1fr 1fr; gap:0.65rem 1rem; }
+  .actions { display:flex; justify-content:space-between; gap:0.75rem; padding:1rem; border-top:1px solid var(--border); flex-wrap:wrap; }
+  .error-msg { color: var(--err); font-size:0.88rem; }
+  #empty-hint { color: var(--muted); text-align:center; padding:2rem 0; font-size:0.95rem; }
+  #apikey-bar { display:grid; grid-template-columns: auto minmax(200px,1fr) auto auto auto; gap:0.75rem; align-items:center; background:#FBF3DE; border:1px solid var(--border); border-radius:16px; padding:1rem; margin-bottom:1.2rem; }
+  .apikey-label { display:flex; flex-direction:column; gap:0.2rem; }
+  .apikey-label label { color: var(--ink); font-size:0.9rem; font-weight:600; }
+  #apikey-hint { font-size:0.78rem; color: var(--muted); }
+  #apikey-hint.hint-ok { color: var(--ok); }
+  #apikey-bar input { width:100%; border:1px solid var(--border); border-radius:12px; padding:0.7rem 0.85rem; background:#fff; }
+  #apikey-msg { grid-column: 1 / -1; color: var(--ok); font-size:0.86rem; }
+  @media (max-width: 720px) {
+    #apikey-bar { grid-template-columns: 1fr; }
+    .actions { flex-direction: column; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Clasificador ARCA / Iteración 2</h1>
+    <p>Interfaz para clasificar y revisar metadatos de imágenes coloniales.</p>
+  </div>
+  <div id="status-bar">
+    <span class="dot" id="status-dot" title="Verificando..."></span>
+  </div>
+</header>
+<main>
+  <section id="apikey-bar">
+    <div class="apikey-label">
+      <label for="apikey-input">API key de Anthropic</label>
+      <span id="apikey-hint">Pegar tu API key a continuación</span>
+    </div>
+    <input type="password" id="apikey-input" placeholder="sk-ant-..." autocomplete="off" />
+    <button class="small" id="btn-apikey-guardar">Guardar</button>
+    <button class="small secondary" id="btn-apikey-mostrar" type="button">Mostrar</button>
+    <button class="small secondary" id="btn-apikey-borrar" type="button">Borrar</button>
+    <div id="apikey-msg"></div>
+  </section>
+
+  <div id="aviso">
+    <h2>Cómo funciona</h2>
+    <p class="aviso-sub">Clasifica automáticamente pinturas coloniales según el esquema del proyecto ARCA, usando IA (Claude, de Anthropic). Funciona completamente en su navegador: no hay servidor ni se guarda nada en disco.</p>
+    <div class="steps">
+      <div class="step"><span class="step-num">1</span><p>Pegue su API key de Anthropic arriba y guárdela.</p></div>
+      <div class="step"><span class="step-num">2</span><p>Suba las imágenes que desea clasificar (arrastrándolas o haciendo clic). Admite los formatos jpg, jpeg, png, webp y gif; las imágenes pesadas se optimizan automáticamente antes de enviarse, así que no es necesario preocuparse por el tamaño.</p></div>
+      <div class="step"><span class="step-num">3</span><p>Cada imagen se clasifica automáticamente. Revise los campos sugeridos, corrija lo que sea necesario y presione "Guardar".</p></div>
+      <div class="step"><span class="step-num">4</span><p>Cuando termine de revisar, descargue el CSV con todo lo clasificado.</p></div>
+    </div>
+    <p class="aviso-foot">Su API key queda guardada únicamente en el <code>localStorage</code> de este navegador, y las imágenes se procesan en memoria; nada se sube a ningún servidor ni se guarda en disco.</p>
+  </div>
+
+  <div class="panel">
+    <div id="dropzone">
+      <strong>Arrastra imágenes aquí</strong>
+      <span>O haga clic para seleccionar archivos</span>
+      <div style="margin-top:0.6rem; font-size:0.82rem; color:var(--muted);">jpg, jpeg, png, webp, gif</div>
+      <input type="file" id="file-input" multiple accept=".jpg,.jpeg,.png,.webp,.gif" />
+    </div>
+
+    <div id="toolbar">
+      <div class="toolbar-left">
+        <div id="toolbar-info">0 imágenes cargadas</div>
+      </div>
+      <div style="display:flex; gap:0.6rem; flex-wrap:wrap;">
+        <button class="secondary" id="btn-clasificar-todas">Clasificar pendientes</button>
+        <button class="secondary" id="btn-guardar-todas">Guardar todas</button>
+        <button id="btn-descargar-csv">Descargar CSV</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="grid"></div>
+  <div id="empty-hint">Aún no cargaste imágenes.</div>
+</main>
+<script>
+
+/* ============================================================
+   Datos de referencia embebidos (antes vivian en archivos .json
+   servidos por Flask / cargados por fetch; ahora van adentro del
+   mismo HTML para que la pagina funcione sin ningun servidor).
+   ============================================================ */
+const VOCAB_RAW = {"donante":["Sin donante","Español@s y crioll@s","Donante posiblemente presente","Donante por el nombre","Monjas y/o clérigos","Indígenas"],"escenarios":["Sin definir","Terrestre / paisaje","Celeste / terrestre","Terrestre / interior casa-habitación","Sin definir - claroscuro","Celeste","Terrestre / ciudad - poblado","Escenario simbólico","Terrestre / cortinaje","Terrestre / interior templo","Terrestre / interior - paisaje","Espacios navales y marítimos","Celeste / escatológico"],"tipo_relato_visual":["Devoción","Vida","Retrato","Alegoría/moral","Visión","Historia","Paisaje","Milagros","Urbano"],"tipo_gestual":["Gesto","Gesto-objeto","Objeto","No aplica"],"complejo_gestual":["Simple","Sin relato gesto","Complejo","Complejo historiado"],"postura_cuerpo":["De pie","Sentado","Arrodillado","De pie Alzando","Ambiguo o no notorio","Sentado alzando","Tendido","No aplica","Elevación","Ecuestre","De pie inclinado","Postrado/agachado","Alzado","Arrodillado Alzando"],"encuadre_imagen":["Cuerpo entero","Cuerpo medio","Cuerpo tres cuartos","No aplica","Cabeza"],"rostro_posicion":["Rostro 3/4","Frente","Perfil","No aplica","Composición múltiple"],"colectivo":["Personaje colectivo","Personaje individual","No aplica"],"genero":["Género masculino","Género femenino","Género masculino/femenino","No aplica"],"cartela_filacteria":["Ninguna","Inscripción","Cartela","Varios iconotextos","Cinta","Escritura en Libro","Filacteria"],"personajes_sagrados_profanos":["Personajes: sagrados","Personajes: profanos","Personajes: sagrados y profanos"],"escena_simple_compuesta":["Escena: simple","Escena: compuesta"],"columnas_booleanas":{"edad_ninez":"Edad: niñez","presencia_ninos":"Presencia: niños","edad_adolescencia_juventud":"Edad: adolescencia-juventud","edad_adulto":"Edad: adulto","edad_anciano":"Edad: anciano","desnudo_parcial_total":"Personaje: desnudo parcial / total","contacto_corporal":"Personaje: contacto corporal","presencia_animales":"Presencia: animales","imagen_dentro_de_imagen":"Imagen dentro de la imagen"}};
+const GESTOS_RAW = [{"gesto":"Oro: pedir misericordia","frecuencia":2961},{"gesto":"Mano derecha tres dedos: bendición o pedir silencio","frecuencia":1527},{"gesto":"Manos/brazos cruzadas pecho","frecuencia":1269},{"gesto":"Mano extendida pecho: aseverar","frecuencia":971},{"gesto":"Entregar algo","frecuencia":824},{"gesto":"Ploro: condolerse","frecuencia":789},{"gesto":"Señalar con dedo: mando, orden, traicionar","frecuencia":734},{"gesto":"Manos atadas: sacrificio","frecuencia":564},{"gesto":"Abrazar: tenerlo en corazón","frecuencia":540},{"gesto":"Indice arriba: amenaza, denuncia","frecuencia":529},{"gesto":"Mano abierta sobre corazón: afirmar testimonio, jura","frecuencia":487},{"gesto":"Cargar o sostener:","frecuencia":411},{"gesto":"Compuesto: mano al pecho - mano abierta","frecuencia":364},{"gesto":"Tocar pie: humildad, sometimiento","frecuencia":331},{"gesto":"Llevar de la mano: cuidar débiles","frecuencia":311},{"gesto":"Mano palma al frente","frecuencia":307},{"gesto":"Mano abierta, girada: proferir razones","frecuencia":301},{"gesto":"Brazo abatidos: desesperación, sin valor","frecuencia":298},{"gesto":"Brazos a los lados: satisfacer, solicitar, rogar","frecuencia":285},{"gesto":"Mano extendida frente: bendecir, absolución, perdón","frecuencia":254},{"gesto":"Mano semiescondida pecho","frecuencia":252},{"gesto":"Manos paralelas al frente: recibir","frecuencia":238},{"gesto":"Mano a cintura:","frecuencia":231},{"gesto":"Suplico ora: implorar","frecuencia":223},{"gesto":"Tocar espalda: Incitar, animar","frecuencia":220},{"gesto":"Sostener cabeza: meditar","frecuencia":206},{"gesto":"Mano hueca levantada: anima, exhorta","frecuencia":194},{"gesto":"Compuesto: palma frente - Abajo arriba","frecuencia":184},{"gesto":"Llorar: tristeza, sentimiento","frecuencia":177},{"gesto":"Acariciar cabeza: humor, afecto","frecuencia":176},{"gesto":"Tomarse la mano a sí: Esperar, paciencia","frecuencia":173},{"gesto":"Brazos extendidos: desecadenar asunto por antítesis","frecuencia":172},{"gesto":"Acariciar rostro: afecto","frecuencia":169},{"gesto":"Palmas extendidas frente hombros: bendición","frecuencia":157},{"gesto":"Compuesto: dos abiertas al frente","frecuencia":156},{"gesto":"Palma arriba extendida: no posee nada","frecuencia":156},{"gesto":"Palma abierta abajo:","frecuencia":152},{"gesto":"Brazos muy abiertos: Inmensidad","frecuencia":149},{"gesto":"Compuesto: brazos extendidos arriba","frecuencia":145},{"gesto":"Mano frente: rechazo, despedir, (también castigo)","frecuencia":143},{"gesto":"Mano frente abajo señala: indicar inferior","frecuencia":143},{"gesto":"Mano abierta contra el piso: derrota","frecuencia":142},{"gesto":"Compuesto: mano bendice - otra pecho","frecuencia":139},{"gesto":"Mano frente ladeada dedos","frecuencia":133},{"gesto":"Palmas frente al pecho: benevolencia","frecuencia":133},{"gesto":"Mano y brazo extendida: triunfo","frecuencia":129},{"gesto":"Mano abajo indica: señalar","frecuencia":127},{"gesto":"Brazo extendido arriba: protejo","frecuencia":122},{"gesto":"Brazos levantados arriba: alegria","frecuencia":122},{"gesto":"Palma arriba al frente:","frecuencia":121},{"gesto":"Dedos foma de V: bendición","frecuencia":119},{"gesto":"Señalar mano","frecuencia":118},{"gesto":"Dar mano: amistad, saludo, benevolencia","frecuencia":113},{"gesto":"Compuesto: pecho extendida vertical","frecuencia":113},{"gesto":"Lactación-amamantar","frecuencia":111},{"gesto":"Extender brazo al auxilio: piedad, dar alivio","frecuencia":110},{"gesto":"Agarra: acción de autoridad","frecuencia":109},{"gesto":"Palmas arriba:","frecuencia":108},{"gesto":"Impedir agarrar mano: detener obstaculos","frecuencia":107},{"gesto":"Manos abatidas: súplica","frecuencia":105},{"gesto":"Mano extendida: mendigar","frecuencia":104},{"gesto":"Manos extendidas palmas abierta lados: apertura","frecuencia":98},{"gesto":"Estirar la mano: fuerza al discurso","frecuencia":98},{"gesto":"Mano al lado de frente:","frecuencia":97},{"gesto":"Dos manos arriba: admira, halaga","frecuencia":97},{"gesto":"Compuesto: brazos abiertos - mano en v","frecuencia":96},{"gesto":"Compuesto: brazo estirado frente - brazo abajo","frecuencia":89},{"gesto":"Mano frente dos dedos estirados: pedir silencio dedos, victoria","frecuencia":89},{"gesto":"Compuesto: mano arriba - palma abierta arriba","frecuencia":87},{"gesto":"Compuesto: pecho - abajo palma piso","frecuencia":86},{"gesto":"Palma contra piso:","frecuencia":86},{"gesto":"Indice unido pulgar otros sueltos: exordio","frecuencia":85},{"gesto":"Extendida adelante: limosna, generoso, libre","frecuencia":85},{"gesto":"Indice arriba: amenaza","frecuencia":84},{"gesto":"Palma levantada: admira","frecuencia":83},{"gesto":"Abrir pecho: fuego místico","frecuencia":79},{"gesto":"Mano levantada: silencio","frecuencia":78},{"gesto":"Mano extendida adelante: súplica prepara oratoria","frecuencia":77},{"gesto":"Mano vertical al frente: bendición","frecuencia":76},{"gesto":"Palma frente abajo inclinada:","frecuencia":76},{"gesto":"Besar mano: adora, respeto","frecuencia":74},{"gesto":"Dedos entrelazados: débil, melancólico","frecuencia":71},{"gesto":"Dos brazos arriba: asevera, doble juramento","frecuencia":69},{"gesto":"Apoyar mano en otro: confianza amistad","frecuencia":68},{"gesto":"Dedo a la boca: silencio, ignorancia","frecuencia":68},{"gesto":"Caido brazo arriba: misericordia en la derrota","frecuencia":67},{"gesto":"Soster cabeza con palma: melancolía","frecuencia":67},{"gesto":"Palma izquierda abierta abajo: perspicacia","frecuencia":66},{"gesto":"Compuesto: brazos semiabiertos hombros","frecuencia":61},{"gesto":"Mano vertical frente:","frecuencia":61},{"gesto":"Manos paralelas: entrega al otro","frecuencia":58},{"gesto":"Compuesto: brazos lados","frecuencia":55},{"gesto":"Mano estómago: aseverar de sí","frecuencia":55},{"gesto":"Entrelazadas altura pecho: dolor tristeza","frecuencia":55},{"gesto":"Mano levantada: aprobar, obediencia","frecuencia":54},{"gesto":"Entregar tomar mano: presentar, recomendar","frecuencia":52},{"gesto":"Palma arriba: señalar","frecuencia":50},{"gesto":"Manos entrelazadas: melancolía, espera","frecuencia":49},{"gesto":"Compuesto: abajo posiciones lado","frecuencia":48},{"gesto":"Mano en la frente: saludo con respeto","frecuencia":48},{"gesto":"Levantar algo: exhibir, mostrar","frecuencia":48},{"gesto":"Brazos cruzados:","frecuencia":44},{"gesto":"Mano estirada a oyentes: voluntad, afectos","frecuencia":43},{"gesto":"Mano cabeza: angustia, tristeza","frecuencia":43},{"gesto":"Compuesto: señala arriba - indica con la otra","frecuencia":43},{"gesto":"Dedos frente cabeza: pensar, reflexión","frecuencia":38},{"gesto":"Mano frente forma garra","frecuencia":37},{"gesto":"Tocar algo: curiosidad por tacto","frecuencia":36},{"gesto":"Mano adelante detiene cabeza atrás: rechazo","frecuencia":36},{"gesto":"Mano frente dedos apuntan: señalar","frecuencia":34},{"gesto":"Dar mano con golpe: fe, fidelidad, compromiso","frecuencia":34},{"gesto":"Mano levanta y brazo: confianza autoridad, pacífica","frecuencia":34},{"gesto":"Mano sobre otra: pereza, sueño","frecuencia":33},{"gesto":"Parte superior índice sobre uña pulgar: distiguir, aprobar","frecuencia":33},{"gesto":"Dos manos al frente: rechazo, odio","frecuencia":32},{"gesto":"Golpe de pecho: dolor, contriccion, vergüenza","frecuencia":31},{"gesto":"Puño: venganza, reclama justicia","frecuencia":29},{"gesto":"Compuesto: señalar - gestos varios","frecuencia":29},{"gesto":"Compuesto: palma frente - abajo palma abajo","frecuencia":28},{"gesto":"Dos manos entre mangas:","frecuencia":28},{"gesto":"Mano abajo forma tenedor","frecuencia":28},{"gesto":"Compuesto: mano pecho - indicar","frecuencia":28},{"gesto":"Mano frente palma abajo:","frecuencia":28},{"gesto":"Compuesto: señala arriba - abierta","frecuencia":27},{"gesto":"Compuesto: pecho - abierta arriba","frecuencia":27},{"gesto":"Autoseñalarse con gesto","frecuencia":26},{"gesto":"Compuesto: brazos apuntan una dirección, rostro otra","frecuencia":26},{"gesto":"Compuesto: mano abajo abierta - arriba diversa","frecuencia":24},{"gesto":"Tenedor dedos: oponer y reprochar","frecuencia":24},{"gesto":"Compuesto: palma frente - arriba abierta","frecuencia":22},{"gesto":"Muecas y gestos: burla","frecuencia":22},{"gesto":"Indice hacia abajo: impulsa, inculca a auditores","frecuencia":20},{"gesto":"Manos entrelazadas:","frecuencia":19},{"gesto":"Hacer garra con dedos: Impotencia, indignación","frecuencia":18},{"gesto":"Puño arriba: enojo, amenaza, odio","frecuencia":18},{"gesto":"Mano en la frente: dolor, vergüenza","frecuencia":18},{"gesto":"Mano atrás o juntas: rechazo","frecuencia":17},{"gesto":"Compuesto: frente en V - palma","frecuencia":17},{"gesto":"Dedos forma señalar","frecuencia":16},{"gesto":"Manos bolsillos:","frecuencia":16},{"gesto":"Compuesto: brazo abiertos - palma frente piso","frecuencia":16},{"gesto":"Indice inclinado: veto, retractarse","frecuencia":16},{"gesto":"Compuesto: palma frente - lado abajo","frecuencia":16},{"gesto":"Manos juntas al frente: someterse, invocar, implora","frecuencia":16},{"gesto":"Taparse la cara: vergüenza","frecuencia":16},{"gesto":"Protegerse con brazo:","frecuencia":15},{"gesto":"Besar dedo: fe, lealtad, reverencia","frecuencia":15},{"gesto":"Compuesto: dedo doblado - mano abajo","frecuencia":14},{"gesto":"Compuesto: Palma piso - abajo abierta","frecuencia":14},{"gesto":"Puño inclinado respecto al hombro: confirmar, recopilar, refutar","frecuencia":13},{"gesto":"Dedos rostro:","frecuencia":13},{"gesto":"Compuesto: brazos hombros abajo","frecuencia":13},{"gesto":"Compuesto: bendice V - pecho","frecuencia":13},{"gesto":"Compuesto: mano frente - otra posicion","frecuencia":12},{"gesto":"Indice agachado: contrario, silencio","frecuencia":12},{"gesto":"Brazo largo al lado: detener, rechazo mundo","frecuencia":11},{"gesto":"Indice presiona pulgar: cumplir discusión","frecuencia":11},{"gesto":"Puño en cintura:","frecuencia":10},{"gesto":"Dedo en boca: meditación, arrepentido, envidia","frecuencia":10},{"gesto":"Palmas sostenidas al frente pecho: conmiseración","frecuencia":9},{"gesto":"Pulgar e indice cuerno abajo: interrogatorio juicio","frecuencia":9},{"gesto":"Ofrecer mano para beso: muestra de orgullo, desdén","frecuencia":9},{"gesto":"Dos manos tocandose punta dedos: meditación","frecuencia":8},{"gesto":"Tres dedos oprmidos por pulgar: indignación demostrativa","frecuencia":8},{"gesto":"Dos dedos en cintura:","frecuencia":8},{"gesto":"Manos entrelazadas, dedos posición:","frecuencia":8},{"gesto":"Señalar: silencio bendecir","frecuencia":7},{"gesto":"Mano una sobre otra:","frecuencia":6},{"gesto":"Mano levantada: juro","frecuencia":6},{"gesto":"Indice a la cara: mover, llamar a sí","frecuencia":6},{"gesto":"Brazo cruzado al lado: rechazo, lucha","frecuencia":6},{"gesto":"Cuerno dedos abajo:","frecuencia":6},{"gesto":"Rascarse cabeza: angustia, reflexión","frecuencia":6},{"gesto":"Indice tomado: fuerza retórica disputa","frecuencia":4},{"gesto":"Dos dedos del medio bajo el pulgar: acción instantánea","frecuencia":4},{"gesto":"Numerar con dedos: argumentos","frecuencia":4},{"gesto":"Golpearse muslo: enojo, admiracion, asombro","frecuencia":4},{"gesto":"Compuesto: bendecir - mano estirada","frecuencia":3},{"gesto":"Indice presionado indice: sublima sentido palabras","frecuencia":3},{"gesto":"Mano atrás: rechazar, repudiar","frecuencia":3},{"gesto":"Mandar beso: amor, respeto a lejanos","frecuencia":2},{"gesto":"Dedos paralelos:","frecuencia":2},{"gesto":"Dedo medio presiona palma: reproche","frecuencia":2},{"gesto":"Rascarse con dedos: imprudencia, afememinado","frecuencia":2},{"gesto":"Movimiento afememinado: ayuda a sí mismo","frecuencia":2},{"gesto":"Mano arriba dedos juntos: pasaje emocional, indignación","frecuencia":2},{"gesto":"Mano estirada: castigo","frecuencia":2},{"gesto":"Dar limosna con dedos: tacaño","frecuencia":1},{"gesto":"Contar con dedos: enumerar","frecuencia":1},{"gesto":"Abajo mano golpea otra:","frecuencia":1},{"gesto":"Autoseñalarse mano adelante: hablar de si","frecuencia":1},{"gesto":"Sostener suave mano: amonestar o persuadir","frecuencia":1},{"gesto":"Besar indice: reverencia, honor","frecuencia":1},{"gesto":"Indices paralelos arriba: fuerza de elocución","frecuencia":1},{"gesto":"Meñique señalando entre dedos: vulgar, respuesta provocación","frecuencia":1},{"gesto":"Mano en movimiento adelante: resiliente","frecuencia":1},{"gesto":"Formas varias brazo al pecho:","frecuencia":1},{"gesto":"Señalar con pulgar: movimiento de mente, argumentos","frecuencia":1},{"gesto":"Manos separadas: abundancia","frecuencia":1},{"gesto":"Aplaudir: aprobar, disfrutar","frecuencia":1},{"gesto":"Mano semi abierta que cae turnos: humilde para hablar","frecuencia":1},{"gesto":"Meñique fuera del puño: explicar cosas sutiles","frecuencia":1},{"gesto":"Pulgar atrás: demostrar","frecuencia":1},{"gesto":"Quitar mano sobre alguien: liberar","frecuencia":1},{"gesto":"Pulgar agarrado entre mano: avaricia, tacañería","frecuencia":1},{"gesto":"Mano delante llamando: invitar, traer, advertir","frecuencia":1},{"gesto":"Dedo anular va solo mano abierta: accion ligera","frecuencia":1}];
+const CATEGORIA_TREE_RAW = {"Mariología":{"Vida de la Virgen":{"Desposorios":{},"Nacimiento de la Virgen":{},"Sagrada Familia":{"San José":{"San José y el niño":{"San José: Corona de flores y/o E.S":{},"San José con Jesús en brazos":{},"San José con Jesús adolescente":{},"San José: alegóricas y devocionales":{}},"Aflicción y Duda/José y María":{},"Muerte de San José":{},"Patrocinio de San José":{},"Coronación de San José":{},"Otras San José":{},"Sueño y anunciación a san José":{}},"Escenas Sagrada Familia":{"Familia":{"José, Maria y Jesús":{},"Sueño de Jesús":{},"Taller":{},"Familia y san Juan":{},"Mesa familiar":{},"Infancia de Jesús":{}},"Cinco señores":{},"Buscando posada":{},"Empadronamiento":{}}},"Adoración de los Reyes":{},"Tránsito de la Virgen y Dormición":{},"Asunción":{"Asunción desde tumba":{},"Asunción con ángeles":{},"Asunción con trinidad":{}},"Egipto":{"Huida a Egipto":{},"Descanso":{},"Regreso":{"Regreso del exilio":{},"Doble Trinidad":{},"Regreso Egipto y Espiritu santo":{}}},"Anunciación":{"Anunciación dios presente":{},"Anunciación Espíritu santo":{},"Escudo y donantes anunciación":{}},"Presentación de la Virgen":{},"Visitación":{},"Adoración de los Pastores":{},"Coronación y Eucaristía":{"Coronacion solo Trinidad":{},"Coronacion con santos y donantes":{},"Coronación eucarística":{},"Coronación escudos":{}},"Hilandera":{},"Concepción de la Virgen":{"Creación alma de la Virgen":{},"Árbol de Jesé":{}},"Educación":{"Enseñanza familia Virgen":{},"Enseñanza de Ana":{},"Educación costura templo":{}},"Sagrada familia de la Virgen":{"Santa Ana y Virgen":{},"San Joaquín":{},"Santa Ana":{},"San Joaquín y la Virgen":{},"San Joaquín, Ana y la Virgen":{},"San Joaquín y Santa Ana":{},"Anunciación y purificación santa Ana":{}},"Presentación del niño Jesús":{},"Circuncisión":{},"Niño de la Espina":{},"Sacramentos de la virgen":{},"Entre Doctores":{},"Nacimiento de Jesús":{},"Santos Inocentes":{}},"Advocación":{"Inmaculada":{"Virgen Inmaculada":{"Inmaculada con Santos":{},"Inmaculada en oración":{},"Inmaculada de brazo cruzado":{},"Inmaculada con Trinidad":{},"Inmaculada coronada":{},"Brazo al pecho y extendido":{},"Inmaculada en escudos de monja":{},"Inmaculada con Trinidad y santos":{},"Inmaculada y Eucaristía":{}},"Tota Pulchra":{"Coronada":{},"Con símbolos":{},"Tota con ángeles":{},"Tota con santos":{},"Donantes":{}},"Virgen del Apocalipsis":{},"Defensas":{}},"Piedad":{"Angustias":{}},"Merced":{"Patrocinio mercedes":{},"Mercedes santos y donantes":{},"Virgen de la Merced y Niño":{},"Mercedes sin niño":{}},"Obediencia":{},"Carmen":{"Carmen con niño":{},"Carmen y purgatorio":{},"Carmen con santos":{},"Carmen sin niño":{},"Carmen protectora":{}},"Virgen y niño":{"Passaviensis":{},"Devociones virgen con niño S.I 1":{},"Virgen y niño santos y donantes":{},"Virgen del silencio o con niño dormido":{},"Varias advocaciones Virgen y niño":{},"Devociones virgen con niño S.I 2":{},"Virgen del pajarito":{},"Virgen, niño, Juan":{},"Mater Amabilis":{}},"Madre salvadora":{},"Dolorosa":{"Siete dolores":{},"Dolores un cuchillo":{},"Virgen de la Soledad":{},"Dolores sin cuchillo":{},"Topo":{}},"Pastora":{},"Cueva":{},"Luz":{"Santos y/o donantes":{},"Tipo sin cinta":{},"Cinta":{},"Escenas":{}},"Rosario":{"Rosario con niño":{},"Entrega del rosario":{},"Misterios y rosarios":{},"Rosario con santos o donante":{},"Escenas virgen del rosario":{},"Rosario y purgatorio":{}},"Virgen de la leche":{},"Guía":{},"Virgen de Caracas":{},"Refugio":{},"Candelaria":{},"Guadalupe":{"Guadalupe con composición de milagros":{"Guadalupe con indígenas y donantes":{},"Guadalupe: escenas varias":{},"Patronatos Guadalupe":{},"Guadalupe: relatos de aparición":{"Relatos con flores":{},"Relatos con santos y advocaciones":{},"Relatos sin ornamentación":{},"Relatos con ángeles":{},"Relatos mixto flores ángeles":{}},"Guadalupe: escenas grandes":{},"Guadalupe con santos":{}},"Guadalupe sola":{"Guadalupe sin ornamentación":{},"Guadalupe sola con ángeles":{},"Guadalupe sola con flores":{},"Guadalupe sola con inscripción":{}},"Guadalupe escudo de monja":{},"Dios Pinta":{}},"Encarnación":{},"Aránzazu":{},"Valvanera":{},"Cerro":{},"Pomata":{},"Cocharcas":{},"Guápulo":{},"Devociones virgenes arborícolas":{},"Escalera":{},"Antigua":{},"Virgen de los Ángeles":{},"Trono o Silla":{},"Porciúncula":{},"Virgen de la rosa":{},"Quinche":{},"Chiquinquirá":{},"Expectación":{},"Guadalupe de Extremadura":{},"Protección":{},"Misericordia":{},"Lajas":{},"Belén":{},"Almudena":{},"Peregrina":{},"Begoña":{},"Monserrat":{},"Nuestra Señora de la Redonda":{},"Nieves":{},"Virgen de la sabiduría":{},"Virgen de la Cabeza o del Silencio":{},"Nuestra Señora de Trapana":{},"Cayma":{},"Copacabana":{},"Sunturhuasi o Virgen de la Descensión":{},"Desamparados":{},"Remedios":{},"Caridad":{},"Salud - Amparo":{},"Loreto":{},"Buen Consejo":{},"Varias advocaciones Maria":{},"Toledo":{},"Pilar":{},"Rostros Virgen":{},"Virgen de la correa":{},"Virgen Reina":{},"Oración":{},"Pueblo o Santa María la Mayor":{},"Ocotlán":{},"Virgen de los reyes":{},"Sabaya":{},"Consolación":{},"Providencia":{},"Socorro":{},"Soterraña":{},"Zapopan":{},"Virgen del Pueblito":{},"Gozos":{},"Virgen de los Apóstoles":{},"Maravillas":{},"Macana":{},"Madre de Dios":{},"Virgen de la Paz o los pobres":{},"Virgen del buen suceso":{},"Tzocuilac":{},"Monguí":{},"Peña":{},"Virgen de Guicán":{},"Virgen de los Corazones":{},"Virgen de la pobreza":{},"Virgen de la Regla":{}},"Relatos vida virgen conjunto":{}},"Cristológico":{"Ciclo Pasión":{"Pasión":{"Última Cena":{},"Ecce homo":{"Ecce homo de medio cuerpo":{},"Ecce homo de pie":{},"Señor de caña sentado":{},"Ecce homo presentado":{}},"Flagelación":{"Cristo caído":{},"Pedro arrepentido":{},"Recogiendo vestiduras":{},"Atado a columna":{},"Consolado por ángeles":{},"Flagelación de Cristo":{},"Cristo preso":{}},"Oración en el huerto":{},"Burlas":{},"Juicio de Jesús":{},"Sentencia":{},"Entrada Jerusalén":{},"Prendimiento de Jesús":{"Beso de Judas":{}},"Lavado de pies":{},"Tentación consuelo":{},"Coronación espinas":{},"Despedida y recibimiento de la cruz":{}},"Viacrucis":{"Crucifixión":{"Calvario acompañado":{},"Crucificado":{},"Devociones al crucificado":{"Señor de santa Teresa o Ixmiquilpan":{},"Cristo de Malta":{},"Señor de los Temblores":{},"Cristo de Chalma":{},"Otras devociones crucifixión":{}},"Clavado en cruz":{},"Lanzada":{},"Levantamiento de la cruz":{},"Cristo muerto":{}},"Nazareno":{},"Encuentro con la Virgen y mujeres":{},"Verónica":{},"Cirineo":{},"Lamentación":{},"Descendimiento de la cruz":{},"Caídas de camino al calvario":{},"Entierro":{},"Despojo de las vestiduras":{},"Cristo carga la cruz":{}},"Resurrección y glorificacion":{"Pentecostés":{},"Apariciones posteriores":{"Cena de Emaús":{},"Noli me tangere":{}},"Ascensión":{},"Resurrección":{},"Transfiguración":{},"Descenso Infierno Limbo":{}},"Series de la Pasión":{},"Devociones Pasión":{}},"Imágenes devocionales":{"Salvador":{"Cristo Redentor":{},"Cristo Salvador y Eucarístico":{},"Salvador Visión de Mariana Escobar":{},"Cristo Salvador":{}},"Salvador niño":{},"Otras cristológicas devocionales":{},"Buen Pastor":{}},"Ciclo Vida Pública":{"Milagros cristológicos":{"Salva a Pedro":{},"Bodas Canaán":{},"Resurrección de Lázaro":{},"Multiplicación de los panes":{},"Otros milagros cristológicos":{}},"Bautismo de Jesús":{},"Predicación":{"Escenas con Pedro":{},"Hijo pródigo":{},"Mujer adúltera":{},"Magdalena y lavatorio pies":{},"Otras escenas de predicación":{},"La samaritana":{},"Jesús, Marta y las mujeres":{},"Expulsión del templo":{}}}},"Santos":{"Santas":{"Santas Fundadoras de órdenes":{"Clara de Asís":{"Clara atributos":{},"Clara vida y mística":{}},"Teresa":{"Transverberación":{},"Series teresianas":{},"Visiones de Teresa":{},"Atributos de la santa":{},"Escenas de vida":{}}},"Mártires mujeres":{"Catalina de Alejandría":{"Catalina atributo":{},"Catalina vida-martirio":{}},"Bárbara":{"Bárbara atributo":{},"Bárbara vida- martirio":{}},"Úrsula":{},"Margarita":{},"Cecilia":{},"Inés - Agnes mártir":{},"Otras mártires":{},"Lucía":{},"Casilda":{},"Eulalia":{},"Leocadia":{},"Elena":{},"Cristina":{},"Agueda":{},"Apolonia":{},"Dorotea":{},"Tecla":{},"Santa Marta":{},"Orosia":{}},"Santas mujeres":{"Santas de órdenes religiosas":{"Catalina de Siena":{"Catalina Siena atributo":{},"Catalina Siena serie Córdoba":{},"Catalina Siena vida":{},"Catalina Siena serie Arequipa":{}},"Gertrudis":{"Gertrudis atributos":{},"Gertrudis vida":{}},"Rosa de Lima":{"Series de Rosa de Lima":{},"Vida y mística de Rosa de Lima":{},"Atributos de Rosa de Lima":{}},"Coleta":{},"María Magdalena de Pazzi":{},"Limbania":{},"Lutgarda":{},"Inés de Montepulciano":{},"Inés de Asis":{},"Catalina de Ricci":{},"Margarita de Cortona":{},"Catalina de Bolonia":{},"María Cervelló":{},"Clara de Montefalco":{}},"Santas seculares y medievales":{"Rosalía de Palermo":{},"Escolástica":{},"Rosa de Viterbo":{},"Eduviges":{},"Ifigenia":{},"Juana":{}},"Otras Santas":{},"Santas reinas":{"Isabel de Hungría":{},"Isabel de Portugal":{},"Brigida":{}}},"Santas mujeres Iglesia primitiva":{"María Magdalena":{},"Mónica":{},"María Egipciaca":{},"Santas eremitas Iglesia primitiva":{}}},"Santos Masculinos":{"Santos de órdenes y tradiciones":{"Santos Franciscanos":{"Antonio de Padua":{"Antonio y niño":{},"Antonio predicación y milagros":{},"Antonio Virgen y niño":{}},"Pedro Alcántara":{},"Francisco Solano":{},"Buenaventura":{},"Pascual Bailón":{},"Diego Alcalá":{},"Benito de Palermo":{},"Juan Capistrano":{},"Conjunto santos franciscanos":{},"Pedro Regalado":{},"Felipe Benicio":{},"Bernardino de Siena":{},"Antonio":{"Antonio tentaciones vida":{}}},"Santos Agustínos":{"Nicolás Tolentino":{},"Tomás Villanueva":{},"Juan de Sahagun":{},"Santos varios agustinos":{}},"Santos jesuitas":{"Francisco Javier":{"Francisco Javier milagro":{},"Francisco Javier escenas vida":{},"Francisco Javier predicación":{},"Francisco Javier muerte":{},"Francisco Javier visión":{},"Francisco Javier atributo":{}},"Francisco Borja":{},"Luis Gonzaga":{},"Estanislao de Kotska":{},"Santos Varios jesuitas":{},"Francisco de Regis":{}},"Santos dominicos":{"Tomás de Aquino":{"Tomas Aquino retrato atributo":{},"Tomas Aquino vida":{}},"Vicente Ferrer":{},"Jacinto":{},"Santos varios dominicos":{},"Luis Beltrán":{},"Alberto Magno":{}},"Santos Carmelitas":{"Juan de la Cruz":{},"Simon Stock":{},"Santos varios carmelitas":{},"Alberto de Sicilia":{},"Cirilo de Constantinopla, san":{}},"Santos seculares medievales y de cruzada":{"Juan Nepomuceno":{"Juan Nepomuceno con la Virgen":{},"Juan Nepomuceno retrato y atributos":{},"Juan Nepomuceno enaltecido":{},"Juan Nepomuceno en alegorías":{},"Juan Nepomuceno vida y muerte":{}},"Isidro":{},"Roque":{},"Luis de Francia":{},"Francisco de Sales":{},"Domingo de la calzada":{},"Fernando":{},"Toribio Mongrovejo":{},"Luis de Tolosa":{},"Guillermo":{},"Carlos Borromeo":{},"Santos varios medievales":{},"Santos reyes medievales":{},"Eleazario de sabrano":{},"Peregrino Servitas":{},"Ivon (Ibon)":{},"Norberto":{}},"Obispos Cristiandad Temprana":{"Eloy Obispo":{},"Idelfonso Obispo":{},"Nicolás de Bari":{},"Martín Tours":{},"Isidoro":{},"Fulgencio de Ruspe":{},"Varios obispos y abades tempranos":{},"Liborio":{},"Alipio":{},"Posidio":{}},"Papas":{"Pío V":{},"Varia santos papas":{}},"Santos mercedarios":{"Ramon Nonato":{},"Pedro Pascual":{},"Guillermo san Julián":{}},"Santos benedictinos":{},"Santos sin identificar":{}},"Fundadores":{"Francisco de Asís":{"Rostro y atributos de Francisco":{},"Series franciscanas":{},"Muerte y milagros de Francisco":{},"Apariciones y visiones Francisco":{},"Escenas vida Francisco Asís":{},"Estigmas de Francisco":{}},"Domingo":{"Lactación Domingo":{},"Retratos y atributos Domingo":{},"Domingo milagro Soriano":{},"Visiones Domingo":{},"Series Domingo":{},"Milagros Domingo":{},"Domingo escena de vida":{}},"Francisco de Paula":{},"Ignacio de Loyola":{"Atributos de Loyola":{},"Escenas ignacianas":{},"Visiones y milagros ignacianos":{},"Series ignacianas":{}},"Felipe Neri":{},"Juan de Dios":{"Atributos Juan de Dios":{},"Juan de Dios escenas de vida":{},"Juan de Dios con enfermo":{}},"Cayetano":{"Cayetano atributos":{},"Cayetano vida mística":{},"Lactación Cayetano":{}},"Pedro Nolasco":{"Lactación San Nolasco":{},"Nolasco escenas y series":{},"Nolasco atributos":{}},"Bernardo de Claraval":{"Bernardo atributos y vida":{},"Lactación de Bernardo":{}},"Domingo y Francisco":{},"Camilo de Lelis":{},"Bruno":{},"Juan de Matta y Félix de Valois":{"San Félix de Valois":{},"San Juan de Matta":{}},"Benito":{},"Romualdo":{},"Otros fundadores":{}},"Santos de Iglesia Primitiva":{"Apóstoles":{"Judas Tadeo":{},"Santiago":{"Atributos de Santiago":{},"Santiago matamoros/mataindios":{}},"Bartolomé":{},"Pedro":{},"Pablo":{"Pablo atributo-vida":{},"Pablo conversión":{}},"Felipe":{},"Andrés":{},"Apóstoles conjunto y no identificadios":{},"Simón":{},"Tomás":{},"Santiago el Menor":{},"Matías":{},"Bernabé":{},"Pablo y Pedro":{}},"Padres de la Iglesia":{"Agustín":{"Atributos Agustinos":{},"Agustín vida, visiones, milagros":{},"Series Agustinas":{}},"Ambrosio":{},"Jerónimo":{},"Gregorio":{"Gregorio atributos":{},"Misa de Gregorio":{}},"Doctores de la Iglesia conjunto y otros":{},"Anselmo":{},"Gregorio Nascianceno":{},"Basilio":{},"Cirilio":{},"Juan Crisóstomo":{}},"Evangelistas":{"Juan":{},"Mateo":{},"Lucas":{},"Marcos":{},"Evangelistas en conjunto":{}},"Otros santos Iglesia Primitiva":{"Dimas":{}},"Padres del desierto":{"Antonio":{"Antonio tentaciones vida":{},"Antonio atributo":{}},"Anacoretas y ermitaños":{},"Onofre":{},"Pablo ermitaño":{}}},"Mártires hombres":{"Juan Bautista":{"Juan Bautista retrato atributo":{},"Cabeza decapitación Juan bautista":{},"Juan Bautista niño":{},"Juan bautista vida":{}},"Esteban":{},"Lorenzo":{},"Cristóbal":{},"Martirologio masculino antiguo":{},"Justo y pastor":{},"Pedro Verona":{},"Martirologio masculino moderno":{"Estanislao de Kotska":{}},"Emigdio":{},"Hipólito":{},"Alejo":{},"Sebastián":{},"Jorge":{},"Felipe de Jesús":{},"Laureano":{},"Crispín Crispino":{},"Fermín":{},"Serapión":{},"Cosme y Damián":{},"Blas":{},"Anastasio":{},"Eustoquio":{},"Gelasio":{},"Ángelo":{}},"Iglesia y vida cristiana":{"Martirologio masculino antiguo":{}}},"Venerables y beatos":{"Alonso Rodriguez":{},"Historia de venerables":{},"Duns Escoto":{},"Mártires del Japón y Jerusalen":{},"Mariana de Jesús":{},"Beatas":{},"Gregorio López":{},"Maria de Jesús Tomelin":{},"Martín de Porres":{},"Juan de Palafox":{},"Beatos":{},"Sebastián de Aparicio":{},"Rita de Casia":{},"Juan Diego":{},"Ana Monteagudo":{},"Salvador Horta":{},"Pedro de Betancourt":{},"Princesa Juana de Portugal":{},"Francisco Niño":{},"Francisco Bolaños":{},"Margarita de Alacoque":{}}},"Retrato":{"Retrato masculino":{"Europeos y criollos":{"Clerigos":{"Sacerdotes y clérigos":{"Académicos, bachilleres y rectores":{},"Cofundadores y provinciales de órdenes":{},"Sacerdotes piadosos":{},"Retrato intelectual":{},"Retratos varios y clérigos":{},"Vidas Ejemplares":{},"Sombrero y libro":{}},"Obispos":{"Libro y documento":{},"Bendición episcopal":{},"Busto eclesiástico y otros":{},"Sombrero y guantes":{}},"Papa":{}},"Laicos":{"Laico guante":{},"Laico objetos y oficios":{},"Laicos mano al pecho":{},"Laico interior con escena exterior":{},"Laico Reloj":{},"Laico hombres sentados":{},"Laico sin símbolos y actitud corporal":{},"Laico con bastón":{},"Laico con documento":{},"Retrato laicos con Libro":{},"Laico con bastón y documento":{},"Laico busto masculino":{},"Laicos con libro y documentos":{},"Laico en escenario exterior":{},"Laico devocional masculino":{}},"Ecuestre":{},"Autoretrato":{}},"Funerario masculino":{},"Hombres Indígenas":{},"Virreyes":{"Nueva España":{},"Perú":{},"Río de la Plata":{},"Nueva Granada":{}},"Reyes":{"España":{"Reyes Felipe de España":{},"Reyes Fernando de España":{},"Reyes Carlos de España":{}},"Otros reyes":{},"Portugal":{},"Inglaterra":{},"Agustín Itúrbide":{}},"Miniaturas masculinas":{}},"Retrato femenino":{"Europeas y criollas":{"Monjas":{"Monjas medio cuerpo":{},"Coronadas muertas":{},"Monjas cuerpo entero":{},"Coronadas vivas":{}},"Laicas":{"Abanico y joyas":{},"Abanico y Flor":{},"Busto femenino":{},"Objetos varios":{},"Flor":{},"Joyas y joyeros":{},"Abanico y pañuelo":{},"Abanico y libro":{},"Posición sin objetos":{},"Abanico":{},"Mujeres con cartas y documentos":{},"Mujeres sentadas":{},"Animales":{},"Libro":{},"Retratos piadosos":{},"Pañuelo":{}}},"Mujeres indígenas":{},"Reinas":{},"Miniaturas femeninas":{}},"Retrato de familias":{"Parejas":{},"Grupo familiar":{},"Madre-hijo":{},"Padre-hijo":{}},"Retrato de niños":{"Niños muertos":{},"Grupo de niños":{},"Retrato individual infantil":{"Infantil masculino":{},"Infantil femenino":{}}}},"Ángeles":{"Tercer coro angélico":{"Jerarquía arcángeles":{"Miguel":{"Miguel con escudo":{},"Miguel con brazo abierto":{},"Miguel con cruz - estandarte":{},"Miguel con palma":{},"Miguel con balanza":{},"Miguel con lanza":{},"Miguel con espada":{},"Miguel con rollo":{},"Otras representaciones":{},"Miguel con cadena":{}},"Rafael":{},"Gabriel":{},"Arcángeles apócrifos":{"Apócrifos de otras Tradiciones":{"Asiel":{},"Eliel":{},"Hadriel":{},"Esriel":{},"Zadquiel":{},"Ariel":{},"Leteliel":{},"Osiel":{},"Yeriel y Leahd":{},"Salamiel":{},"Piel":{}},"Apócrifos de las Escrituras":{"Baraquiel":{},"Uriel":{},"Sealtiel":{},"Jehudiel":{}}},"Arcángeles de Palermo":{}},"Jerarquía ángeles":{"Ángel de la Guarda":{},"Ángeles":{},"Ángeles músicos":{},"Ángeles militares":{},"Ángeles de la Pasión":{}},"Jerarquía principados":{}},"Primer coro angélico":{"Jerarquía serafines":{},"Jerarquía querubines":{},"Jerarquía tronos":{}},"Segundo coro angélico":{"Jerarquía virtudes":{},"Jerarquía potestades":{},"Jerarquía dominaciones":{}},"Conjunto de ángeles y alegóricos":{}},"Historia":{"Historia eclesiástica":{"Historia Eclesiástica":{},"Milagros":{"Milagros Virgen Guadalupe":{},"Milagros san Miguel":{},"Milagros Virgen Ocotlán":{},"Milagros de la Virgen":{},"Milagros Virgen Cayma":{},"Varios milagros eclesiásticos":{},"Milagros Virgen Guápulo":{},"Milagros Virgen Pomata":{}},"Árbol genealógico":{},"Procesiones":{},"Iglesias retablos":{},"Exvotos":{}},"Historia de los indígenas":{"Costumbres":{},"Cristianización":{},"Política e intercambio":{}},"Historia de la conquista":{"Conquista otros territorios y Caribe":{},"Conquista Nueva España":{"Serie conquista Museo America":{},"Enconchado Museo de America":{},"Lienzos Library of Congress":{},"Escenas conquista Nueva España":{},"Enconchado 3":{},"Enconchado Buenos Aires":{},"Enconchado Mayer-Tepotzotlán":{}},"Conquista Perú":{},"Conquista Brasil":{}},"Historia universal":{"Historia medieval":{},"Historia antigua":{},"Historia moderna":{},"Historia norteamericana":{}}},"Alegorías y Emblemas":{"Alegorías al corazón":{},"Alegorías a la Iglesia y la vida cristiana":{"Iglesia y vida cristiana":{},"Triunfos":{},"Alegorías órdenes y vida religiosa":{},"Naves":{}},"Alegorías cristológicas":{"Alegorías Cristo niño":{},"Sibilas":{},"Alegorías Cristo adulto":{"Lagar":{}},"Zodiaco":{},"Alegorías Eucarísticas":{}},"Alegorías académicas y seculares":{"Universidad, santos Tomás y Agustín":{},"Estaciones, continentes y países":{},"Ciencias y artes liberales":{},"Alegorías imperiales y políticas":{},"Alegorías no religiosas":{}},"Alegorías marianas":{"Alegorías de la Virgen inmaculada":{"Alegoría nacimiento inmaculado nueva Eva":{}},"Alegorías de la Virgen":{},"Alegorías sagrada familia":{},"Alegorías coronación":{},"Triunfos de la Virgen":{},"Letanías":{}},"Emblemas":{},"Alegorías bíblicas":{}},"Temas seculares":{"Clásicos y mitológicos":{},"Vistas urbanas":{},"Castas":{"08 morisco - español mulata":{},"05 mulato - español negra":{},"01 Mestizo - español india":{},"02 castiza - mestiza español":{},"03 español - castizo español":{},"14 sambaigo - lobo barcina india":{},"09 albino - español - morisca":{},"17 tenteenelaire - india cambujo blanco":{},"23 coyote chola - indio mestiza":{},"10 tornatrás - español albina":{},"Conjunto castas":{},"13 chino - lobo negra mulato":{},"12 lobo - india negra mulato":{},"28 indios":{},"Casta por razas y trajes":{},"06 zambo - negro mulata":{},"15 cuarteron chino -español china":{},"07 cuarteron mulato tornatras - mulato mestiza":{},"16 cambujo - chino lobo india negro":{},"18 albarasado - tente mulata, coyote morisca":{},"24 chamizo - coyote india":{},"19 barsino - albarrasado india mulata":{},"04 Chamilo - Castizo mestiza":{},"20 campamulato - barsino mulato india":{},"27 Gibaro - campamulato india":{},"22 Genizaro - barcino sambaiga":{},"21 chino alvarasado - barsino mulata":{},"26 Veroina y zambago - español chamizo - castiza india":{},"25 chamicoyote - indio y jibaro":{},"11 grifo, tornatrás - albina, chino y mulato":{}},"Biombos":{"Biombos cotidianos y urbanos":{},"Biombos históricos y mitológicos":{},"Biombos alegóricos y simbólicos":{}},"Escenas cotidiana":{"Cotidianas marítimas":{},"Cotidianas conventuales, eclesiásticas y religiosas":{},"Cotidianas música, paseo y diversión":{},"Cotidianas sobre política":{},"Cotidianas decorativas y alimentación":{},"Cotidianas oficios y labores":{},"Cotidianas rurales e indígenas":{},"Cotidianas urbanas":{},"Cotidianas interiores e intimidad":{}},"Defensas de tesis":{},"Naturaleza muerta":{},"Escudos":{},"Pintura en objetos":{},"Paisaje":{},"Cacería y animales":{},"Barcos":{},"Dibujos y cuerpo":{}},"Antiguo Testamento":{"Ciclo Libros históricos":{"Elías":{},"Eliseo":{},"Reyes de Israel":{"Ezequías":{},"Josafat":{}},"Conquista de Canaán":{},"Judith y Holofernes":{},"Jael y Císara":{},"Escenas bíblicas históricas":{},"Esther":{},"Jericó":{},"Macabeos":{},"Sansón":{}},"Ciclo Pentateuco":{"Adán, Eva y paraíso":{"Expulsión":{}},"Noé y el diluvio":{},"Serie Gerson":{},"Historias de José (Antiguo testamento)":{},"Saúl y David":{"David y Goliat":{}},"Tribus de Israel":{},"Moisés":{},"Historia de Abraham e Isaac":{},"La creación":{},"Salomón":{},"Jacob":{},"Caín y Abel":{},"Escenas varias del Pentateuco":{}},"Ciclo Profetas":{"Isaías":{},"Joel":{},"Jonás":{},"Nahum":{},"Oseas":{},"Miqueas":{},"Malaquías":{},"Sofonías":{},"Zacarías":{},"Daniel":{"Banquete Belhazar":{},"Susana":{}},"Amos":{},"Ezequiel":{},"Samuel":{},"Jeremías":{},"Profetas y Sacerdotes":{},"Abdías":{},"Habacuc":{},"Ageo":{},"Esdras":{},"Baruc":{}},"Escenas bíblicas varias":{},"Ciclo libros sapienciales":{"Job":{}}},"Dogma":{"Trinidad":{"Padre y crucificado":{},"Tres personas":{},"Trinidad tricefálica":{},"Compatio Patris":{},"Otras formas de trinidades":{},"Padre eterno":{}},"Credo, mandamientos y alabado":{"Alabado":{},"Credo":{},"Mandamientos":{}},"Postrimerías":{"Purgatorio":{"Virgen intercesora purgatorio":{},"San Miguel intercesor purgatorio":{},"Santos intercesores purgatorio":{},"Cristo redentor purgatorio":{},"Ánimas en purgatorio":{}},"Muerte":{},"Infierno":{},"Gloria, corte y trono celestial":{},"Juicio particular":{}},"Sacramentos":{"Eucaristía":{"Defensas de la eucaristía":{},"Adoración de Eucaristía":{},"Eucaristía e iglesia docente":{}},"Bautismo":{},"Otros sacramentos":{},"Confesión":{},"Matrimonio":{}},"Escatología y series":{"Juicio final":{}}},"Mística y Moral":{"Moral pecado y redención":{"Redención":{},"Pecado y pecador":{},"Estados del alma":{}},"Mística y devociones":{"Monja Agreda":{}},"Alegoría a las virtudes":{}}};
+const PERSONAJES_RAW = ["san","santa","Retrato masculino laico","Retrato femenino","pintura de","Apóstoles","Francisco de Asís","Padres de la Iglesia","Niño Jesús","José","Castas","retrato de","Miniaturas","Pintura en","Teresa","José y el Niño","Virgen de Guadalupe","Santa","San","Inmaculada","Santos medievales","Virgen Dolorosa","Rosa de Lima","Agustín","santo","Retrato busto masculino","Virgen del Rosario","Viacrucis","Demonio - Diablo - Satanás","Santos jesuitas","Virgen Tota Pulchra","Miguel Arcángel","Virgen del Carmen","Obispo","Sagrada familia","Ignacio de Loyola","Jesús","Retrato de niños","Evangelistas","Historias del Pentateuco","Coronación de la Virgen","Antonio de Padua","Trinidad","Francisco Javier","Domingo de Guzmán","Anunciación","Apóstol","Purgatorio","Visión del niño de san Antonio","Ecce Homo","Cristo Crucificado","Adoración de los pastores","Sagrada Familia de la Virgen","Virgen de la Merced","Juan Nepomuceno","Pedro Apóstol","Alegorías de la Virgen y la inmaculada","Virgen y el niño","Jerónimo","Asunción de la Virgen","Bárbara","Adoración de los Reyes","Calvario","Sacerdotes y clérigos","Juan Bautista","Monjas coronadas vivas","Retrato de familias","Hombres Indígenas","Paisaje","Virgen de la Piedad","Virgen de Chiquinquirá","Regreso a Egipto","Series de la Pasión","Juan Apóstol y evangelista","Maria Magdalena","Alegorías a la Iglesia y vida cristiana","Virgen","Huida a Egipto","Flagelación","Rafael Arcángel","Desposorios de la Virgen","Santiago el Mayor","Catalina de Siena","Virgen de la Luz","Divina Pastora","Virreyes Nueva España","Clásicos y mitológicos","temas","Emblemas","Catalina de Alejandría","Virgen de la Soledad","Santos agustinos","Arcángeles apócrifos","Virreyes","Alegorías Cristo adulto","Jesús Nazareno","Juan de Dios","Tomás de Aquino","la","Exvotos","Sagrado Corazón","Pablo Apóstol","Conquista de Nueva España","Predicación de Jesús","Padres del desierto","Nacimiento de la","Pedro Nolasco","Letanías","Virgen del Refugio","Historia Eclesiástica","Visitación","La","Veronica","Monjas coronadas muertas","Última cena","Antonio Abad","Passaviensis","Virgen con el niño","Cristóbal","Educación de la Virgen","Gregorio Magno","Francisco de Paula","Coro de Ángeles","Gertrudis","Historia universal","Muerte (Escatología)","Virgen del apocalípsis","Virgen de","Tránsito de la Virgen y Dormición","Virgen de la Leche","Judas Tadeo","Santiago Matamoros - Mataindios","retrato","Taller de Nazareth","Ángeles de la Pasión","Muerte de San","Oración en el huerto","Vistas urbanas","pinturas de","Milagros de","Bautismo de Jesús","Retrato eclesiástico académicos","bachilleres","rectores","Gabriel Arcángel","Presentación de la Virgen en el Templo","Bartolomé","Nicolas de Tolentino","Pedro de Alcántara","Visiones de santa","Retrato masculino con exterior","Vicente Ferrer","Alegorías Cristo niño","Pintura en objetos","Cinco señores","Candelaria","Virgen de la","Presentación en el Templo","Mística y devociones","Escatología","Beat@s","Devociones cristológicas","Descendimiento","Transverberación de Santa","Cristo y el encuentro con la Virgen y mujeres","Mateo San","Martirologio masculino antiguo","Sacramentos","Circuncisión","Alegorías y devociones a san José","Historia de venerables","Ángel de la guarda","Sagrada Familia con san Juan","Concepción de la Virgen","Visiones y milagros de san Ignacio de Loyola","Juicio Final","Alegoría y enaltecimiento de Juan Nepomuceno","Milagros Virgen Guadalupe","Tobías San","Clara de Asís","Cristo de la columna","Virgen de Pomata","Señor de los Temblores","Resurrección","Santos carmelitas","Orden Franciscana","Cayetano","Isidro","Andrés","Luis Gonzaga","Estaciones","continentes y países","Tomás Apóstol","David","Ambrosio","Nicolás de Mira o Bari","Sibilas","Iglesias retablos","Rita de Casia","Buen Pastor","Diego Alcalá","Reyes España","Cristo caído","Pedro arrepentido","Historia norteamericana","Virgen del Topo","Jesús entre Doctores","estigmas de","Retrato intelectual eclesiástico","Adán y Eva","Retrato masculino de oficios","Rosalía","Árbol genealógico","Felipe","Procesiones","Historia de los indígenas","Naturaleza muerta","Joaquín","Bernardo","Lorenzo","San Joaquín y la Virgen","Lucia","Descanso en la Huida a Egipto","Devociones de la pasión","Simón","Matías","George Washington","Juicio de Jesús","Virgen niño dormido","Adoración de la Eucaristía","Apariciones y visiones de san Francisco","Retrato cofundadores y provinciales","Papa","Lucas","Retrato vidas ejemplares","Anacoretas y ermitaños","Biombos cotidianos y urbanos","Marcos","Niño de la Espina","Nacimiento (Natividad)","Juan de Palafox y Mendoza","Autoretrato","Prendimiento de","Juan de la Cruz","Muerte de san Francisco Javier","Tomás de Villanueva","Santo","Idelfonso Obispo","Sebastián","Virgen Orante","Loreto","Prédica de san Antonio","Úrsula","Francisco de Borja","Reyes de Israel","Ana","Entierro de Cristo","Virgen del Pilar","Profetas y sacerdotes de Israel","Elías","santa Desposorios místicos","Parejas","Virgen de la Encarnación","Moral pecado y redención","tema","Virgen de Guadalupe de Extremadura","Retrato masculino","Pentecostés","Jesús recogiendo vestiduras","Felipe Neri","Biombos históricos y mitológicos","Ángeles militares","Alegoría a las virtudes","Advocaciones a la","Cirineo","Virreyes Perú","Virgen de la rosa","Escenas cotidianas música","paseo y diversión","Beato","Roque","Virgen del Pueblo o Santa María la Mayor","Escenas cotidianas rurales e indígenas","Martirologio femenino","Apariciones posteriores de Cristo Resucitado","Buenaventura","Mártires del Japón y Jerusalen","Virgen de la Protección","Zodiaco","Burlas","Cristo de","Virgen de Belén","Virgen de las Nieves","Daniel","Isabel","Alabado","Sueño de Jesús infante","Virgen de la Antigua","Escudos","Cacería y animales","Santos sin identificar","Santa Ana y la Virgen","Francisco Solano","Mujeres indígenas","Defensas de la eucaristía","Estanislao de Kotska","Santiago el Menor","Virgen de Copacabana","Moisés","Abraham","Historia de","Series vida de la Virgen","Moctezuma","Virgen de Guápulo","Virgen de los Ángeles","Ascensión del Señor","Alegorías Eucarísticas y el lagar","Rostros Virgen","Creación","Barcos","Patrocinio de San","María Egipciaca","Martín de Tours","Virgen de los Remedios","Historia moderna","Cristo carga la cruz","Universidad","santos Tomás y Agustín","Cristo Redentor","Valvanera","Uriel Arcángel","Milagros","Coronación espinas","Apolonia","Esteban","Virgen de la Misericordia","Alegorías sagrada familia","José (Antiguo testamento)","Inés de Montepulciano","Milagros de la Virgen","Lavatorio de pies","Santos dominicos","Padre Eterno","Virreyes Nueva Granada","Virgen Hilandera","Simon Stock","Ocotlán","Conversión de san Pablo","Fernando","Escenas cotidianas decorativas y alimentación","Gregorio","Misa de san","Cristo Salvador","Rosa de Viterbo","Virgen de Monguí","Muerte y milagros de san Francisco","Baraquiel Arcángel","Pascual Bailón","Infierno","Ángeles músicos","Inés mártir","Hernán Cortés","Ánimas del Purgatorio","Aflicción y Duda/José y María","Gloria","corte y trono celestial","Defensas de tesis","Mariana de Jesús","Mónica","Política e intercambio","Virgen de Monserrat","Domingo y Francisco","órdenes hermanas","Conquista de Canaán","Virgen de la Cabeza o del Silencio","Lanzada","Levantamiento de la cruz","Alegorías no religiosas","Judas","Traición y beso de","Ramon Nonato","Estados del alma","Santidad femenina","Biombos alegóricos y simbólicos","Virgen de Cocharcas","Cecilia","Escenas cotidianas conventuales","eclesiásticas y religiosas","Credo","Entrada a Jerusalén","Martín de Porres","Sebastián de Aparicio","Jacinto","Sueño y anunciación a san","Virgen de Cayma","Historia antigua","Pintura de la","Isabel de Hungría","Escenas cotidianas urbanas","Predicación de san","Sentencia de","Sacramentos de la virgen","Lamentación","Sagrada Familia en la mesa","Milagro de Soriano","Emigdio","Alegorías imperiales y políticas","Tribus de Israel","Virgen Reina","Bruno","Caín y Abel","Virgen del Socorro","Virgen María","Costumbres","Duns Scoto","beato","Coronación de San","Virgen de Trono o Silla","Bodas de Canáan","Camilo de Lelis","Despojo de las vestiduras","Virgen de Salud - Amparo","Santos papas","Jacob","Pablo ermitaño","Milagros san Miguel","Redención","Virgen de Porciúncula","venerable","Jerarquía tronos","Ciencias y artes liberales","Parábola del hijo pródigo","Magdalena unge pies de Cristo","Lázaro","Salvador Visión de Mariana Escobar","Milagros Virgen Cayma","Escenas cotidianas oficios y labores","Beata","Señor de santa Teresa o Ixmiquilpan","Milagros Virgen Ocotlán","Virgen de Aránzazu","Escenas cotidianas marítimas","Cristianización","Pedro Verona","Luis de Francia","Francisco de Sales","Virgen de Nuestra Señora de la Redonda","Conquista del Perú","Triunfos de la Virgen","Goliat","Reyes Portugal","Maria Magdalena de Pazzi","Multiplicación de los panes","Milagros Virgen Guápulo","Juan de Sahagún","Benito Abad","Jerarquía virtudes","Retrato funerario masculino","Noé y el diluvio","Buscando posada","José y Maria","Justo y pastor","Reinas","Arcángeles de Palermo","Martirologio masculino moderno","Cristo y la mujer adúltera","Eucaristía e iglesia docente","Cristo preso","Virgen de Nuestra Señora de los Desamparados","Mandamientos","Jesús ante Herodes","Laruel / Ariel","Arcángel","Salomón","Anunciación a Zacarías (esposo Isabel)","Santoral franciscano","Pablo y Pedro","Mater Amabilis","advocación","Alonso Rodriguez","Trinidad tricefálica","Margarita de Antioquia","Advocaciones arborícolas","Transfiguración","Carlos II de España","Retrato Ecuestre","Defensa de la Inmaculada","Jesús con la mujer samaritana","Caída","Tentación y Consuelo de","Descenso de Cristo al Infierno y al Limbo","Francisco de Regis","Onofre","Pedro de Betancourt","Carlos Borromeo","Job","Obispos santos de la Iglesia primitiva","Visión de","Eloy Obispo","Alegorías bíblicas","Judith y Holofernes","Virgen del pajarito","Virgen de Toledo","Felipe de Jesús","Marta y las mujeres","Luis Beltrán","Josiel o Osiel Arcángel","Margarita de Cortona","Escenas cotidianas interiores e intimidad","Virgen Madre salvadora","Cristo de Malta","Virgen de las Angustias","Conquista otros territorios y Caribe","Virgen de la Escalera","María de Jesús Agreda","sor","Virgen de la expectación","Hadriel Arcángel","Dimas","Virgen de la sabiduría","Atahualpa","Isaías","Virgen de Sabaya","eremitas Iglesia primitiva","Santas","Jeremías","Esther","Guillermo","Anunciación y purificación santa Ana","Jehudiel Arcángel","Dibujos coloniales","Orosia","Virgen de la Cueva","Niños muertos","Asiel Arcángel","Juicio particular","Virgen de Almudena","Historia medieval","Coleta","Cristo muerto","Noli me tangere","Laureano","Jonás","Elena","Toribio Mongrovejo","Empadronamiento","Escenas bíblicas históricas","Cristina","mártir","Salvador de Horta","Águeda","Luis de Tolosa","Catalina de Ricci","Pedro Regalado","Santos reyes medievales","Virgen de la Peña","Liborio de le Mans","Jerarquía potestades","Espiritu santo","Felipe V","Virgen del Quinche","Gregorio López","Maria de Jesús Tomelin","Eliel Arcángel","Virgen Peregrina","Cena de Emaús","Mama Ocllo","Retratos de realeza","Casilda santa","Virgen de Nuestra Señora del Buen Consejo","Escenas cotidianas sobre política","Zacarías (profeta)","Salomé","Expulsión del templo","Banquete de Belhazar","Escenas bíblicas","Susana","Historia de la casta","Santos Inocentes","Alberto de Sicilia","Blas","Virgen de Soterraña","Eustaquio","Virgen Relatos vida conjunto","Virgen de Nuestra Señora de la Guia","Cruz","Sor Juana Inés de la","Pío V","papa","Esriel Arcángel","Juan Diego","Virgen de la Descensión o Sunturhuasi","Eulalia","Cristo atormentado","Virgen de la correa","Basilio Magno o Grande","Amos","Leocadia","Conquista de Brasil","Jael y Císara","Encuentro de Joaquín y Ana en la Puerta Dorada","Sodoma y Gomorra","Virgen de la Consolación","Dorotea","Tecla de Iconio","Isabel de Portugal","Virgen de Nuestra Señora de los Gozos","Virgen de los Apóstoles","Anastasio","Juan Capistrano","Catalina de Bolonia","Felipe Benicio","Sansón","Bernardino de Siena","José Celestino Mutis","Jerarquía querubines","Pedro salvado de las aguas","Virgen de las Lajas","Cristo de Chalma","Josué","Hipólito","Galatea","Alejo","Virgen de Nuestra Señora de la Caridad","Virgen de los reyes","Ezequiel","Crispín y Crispiniano","santos","Ana Monteagudo","beata","Samuel","Serapión","Aaron","Cosme y Damián","Bernabé","Agnus Dei","Juan de Matta","Predestinación de Cristo","Árbol de Jesse","Eduviges","Brígida de Suecia","Cirilo de Constantinopla","Clara de Montefalco","Milagros Virgen Pomata","Eliseo","Virgen de Caracas","Virgen del Cerro","Fernández de la Cueva Francisco","Virgen de Begoña","Zadaquiel Arcángel","Parábolas de Jesús","Jorge","Joel","Miqueas","Malaquías","Sofonías","Ezequías","Félix de Valois","Josafat","Abigail","Escolastica","Melquisedec","Marta","Abdías","profeta","Jericó","Toma y caída","Virgen de Zapopan","Santos Iglesia Primitiva","Virgen del Pueblito","Virgen de Maravillas","Gelasio I","Inés de Asis","Macana","virgen de la","Habacuc","Pedro Pacual","Ángelo mártir","Malco","Alberto Magno","Hércules","Reyes de Inglaterra","Juana princesa de Portugal","Virgen de Tzocuilac","María Cervelló","Peregrino Servitas","Juan Crisóstomo","Francisco Bolaños","Virgen Nuestra Señora de la Obediencia","Devociones al crucificado","María Magdalena de Villaurrutia","María Ignacia de Azlor y Echeverz","Torre de Babel","Anselmo","Virgen Nuestra Señora de Trapana","Juan Goto","Domingo de la calzada","Gregorio Nascianceno","Dionisio Pérez Manrique de Lara","Filomena","Tlaxcaltecas","Nahum","Oseas","Leteliel Arcángel","Sixto IV","Limbania virgen","Pelagia de Antioquia","Sedecías","Manasses","Josías","Raquel","Virgen de la Providencia","Fermín","Isidoro de Sevilla","Bibiana","Fulgencio de Ruste","Matilde","Lutgarda","Marina","Santoral benedictino","Mariana Reina de Portugal","Quitéria","Romualdo","Benito de Palermo","Barrabás","Leadh y Yeriel Arcángeles","Salamiel","Virgen Madre de Dios","Virgen de la Paz o los pobres","Macabeos","Virgen del buen suceso","Santos mercedarios","Columba Rieti","Cupido","Elizabeth Willing Powel","Cristóbal Colón","Eleazario de sabrano","Ifigenia de Etiopía","Francisco Niño de Moguer","Alipio de Tagaste","Máxima","Posidio","Virgen de Guicán","Rufina","Juana","Pablo Morillo","Ruth","Virgen de los Corazones","Justa","Ivon (Ibon) de Chartres","Virgen de la pobreza","Juan de Herrera","Norberto","Francisco Antonio Moreno y Escandón","Arcángeles","Alegorías órdenes y vida religiosa","Jerarquía serafines","Rosa María Salazar condesa de Monteblanco y Montemar","Ramón Power","Jerarquía principados","Marina de Escobar","Isabel de Alemania","Ana Cristina Pablo Fernandez Arteaga Mendizábal","Prisca","Santiago Kisai","Afrodita","Nicolasa de Ontañon III condesa de las lagunas","Ana Antonia Teresa Delgadillo y Zotomayor","Diego Morcillo Rubio de Auñón","Adonis","Jerarquía dominaciones","Juana de Constantinopla","Sara Monacha","Achab","Sofronía","Alejandro VII","Francisco Pizarro","Sara","Virgen de la fruta","Inés de Jesús María","Catalina de Bosnia","Marquesa de Santos","Fortunata","Liduvina","Juliana de Cornillón","Viridiana","Irene","Felícitas","Ángela de Foligno","Hilaria","Cándida","Ignacio de Azevedo","Eugenia Escalada de Demaria","Gregorio XI","María de Guzmán","Juan Damasceno","Cirilo de Alejandria","Nimfa","Carlos IV de España","María Isabel de Bragança","Jeroboam","Elizabeth Van Rensselaer","Sarah Reeves Gibbes","Leah Lazarus Cohen","Sarah Reeve Ladson","Theodosia Burr","Mrs. John Quincy Adams","Mrs. James W. Wallack","Mercy Otis","Dorothy Quincy","Anna Claypoole Peale","Elizabeth Hooton","Hepzibah Clarke","Sarah Wentworth Apthorp","Abigail Smith Adams","Anna Maria Brodeau Thornton","Eleanor Parke Custis Lewis","Eliza Ridgely","Anna María Iturbide","Anne Willing","Mrs. Tench Francis","Anne Catharine Hoof Green","Elizabeth Washington Gamble Wirt","Patience Lovell Wright","Elizabeth Browne Rogers","Joaquina Brun y Carvajal","Primera Duquesa de San Carlos","Bartolomea de Bagnesio","Diego de Mevania","Jacobo de Voragine","Juan Liccio","Margarita de Castelo","Jordán de Botterg","Magdalena de Trino","Juana de Orvieto","Jacobo de Ulma","Simón Ballacchi","Antonio della Chiesa","Vilana de Bottis","Gil de Boncellas","Benvenuta Boyani","Ymelda Lambertini","Sebastián Maggio","Dalmacio Moner","Mateo Carreiro","Catalina de Suecia","Amos Morrow","Cirila Santa","Virgen de Covadonga","Ángela de Bohemia","Margarita de Hungría","Pulqueria de Constantinopla","Virreyes Río de la Plata","Amadeo IX de Saboya","Julián Obispo","Dalila","Alegoría de la Vida de Josefa de Castillo","Heliodoro","Felipe IV","Perpetua","Francisca Romana","Ana de San Bartolomé","Galertus","Silverio","Manuel de Bernardo Álvarez","Verónica de Juleanis","Cunegunda Reina","Baruc","Lucía de Narni","Josefa de la Cotera y Calvo de la Puerta","Leviatán","Rebeca","Cristina la Admirable","San Ciro","San Casiano","Infancia de Jesús","América (alegoría)","San Caralampio","Santa Eufrasia","San Alejandro Sauli","Caifás","Cristo clavado en cruz","Pesca milagrosa"];
+const SIMBOLOS_RAW = ["Cruz / crucifijo","Aureola","Corona","Flores","Libro","Manto","Nube","Halo de luz","Cielo / paraíso","Aureola de rayos o luz","Árbol","Cayado / Bastón","Paloma","Esfera / mundo","Alas","Ninguno","Capa","Joyas","Niños","Palma del martirio","Luna","Rosario","Animales","Espada","Trinidad","Columna","Ciudad","Pájaro / aves","Estrella","Cetro","Corona de espinas","Mitra episcopal","Cortinas","Escudo","Azucenas","Vela / cirio","Rompimiento de gloria","Mártir / martirio","Sacerdote","Rosas","Cráneo","Agua","Corona de flores","Caballo","Altar","Fuego","Clero","Instrumento de martirio","Báculo","Devoción","Instrumentos musicales","Cordero","Copa / Cáliz","Bastón florido","Corazón","Silla / trono","Demonio","Edificación / iglesia","Sepulcro / muerte","Símbolos de la pasión","Sangre","Escalera","Custodia","Perro","Barco","Frutas / verduras","Estandarte","Sol","Lirio","Estigma","Corte celestial","Torre","Tiara papal","Templo","Serpiente","Herida / llaga","Espejo","Fuente / pila","Canasta","Viacrucis","Corazón flameante","Aureola con estrellas","Cordón","Pastor","Batalla - revuelta","Burro / Asno","Jardín","Anillo","Dragón","Arco y carcaj","Descalzo","Guante","Llave","Incensario","Alma","León","Triángulo equilátero","Palmera","Trompeta","Cena / banquete","Oveja","Pan","Cadena","Collar","Flagelación","Bosque","Anagrama","Caña","Vasija","Puerta","Enfermos / enfermedad","Clavos","Arma","Instrumentos de disciplina","Rayo / trueno","Aura","Pobreza (mendigo)","Reloj","Seno","Concha","Buey","Florero","Bautismo","Cabeza","Oro","Pozo","Arpa","Escultura - estatua","Cueva","Uvas","Animas del purgatorio","Ofrenda","Puente","Agnus Dei","Cárcel / celda","Alba","Águila","Mirra","Vicios y virtudes","Espada flamigera","Cántaro","Rollo","Capa real o de armiño","Pan y Vino","Gallo","Infierno","Balanza","Ciprés","Lágrima","Carro de triunfo","Huerto","Manzana","Trigo","Huevo","Rebaño","Monedas","Lavatorio","Lámpara","Gato","Ruinas","Jilguero","Laurel","Instrumentos científicos","Decapitación","Charitas","Grillete","Ancla","Pavo real","Granada","Arco iris","Ramas de olivo","Beso","Abejas / panal","Olivo","Clavel","Viñedo / vino","Arca de la alianza","Copón y ostia","Dados","Perfume","Elefante","Leche","Esqueleto","Cornucopia","Cedro","Monstruo","Orden de Santiago","Mandorla","Eclipse","Palma con tres coronas","Cilicios","Unicornio","Diente","Acetre (caldero agua bendita)","Sello","Lagar","Centauro","Cisne","Chelo","Correa","Mono / mico","Pelícano","Obelisco","Uróboros","Pompas de jabón","Tabernáculo","Instrumentos de cartografía","Timón","Laberinto","Imposición de mano"];
+const DESCRIPTORES_RAW = ["Ángeles / querubines","Paisaje","Imagen devocional","Retrato simple","Túnica","Cortinaje","Hábito","Mesa","Sombrero","Apóstoles","Tintero y pluma","Monjas","Familia","Muerte / sepulcro","Soldados","Naturaleza","Telas","Cuerda / soga (atadura)","Obispo / arzobispo","Alegoría","Armadura / yelmo","Maternidad - madre","Desnudo","Habitación","Indígenas","Cotidianidad","Imagen en la imagen","Corona - coronación","Lanza","Dominicos","Aparición","Brocados (flores o dorados)","Oración","Órdenes religiosas","Comida","Cama","Arco o marco de flores","Escudo de armas","Cuchillo / daga","Colina / montaña","Monarquía - realeza - rey","Documento","Velo","Paternidad - padre","Pluma","Escritura","Milagro","Bandera","Camino","Franciscanos","Iglesia - templo","Carmelita","Calvario","Escapulario","Río","Desconsuelo","Bebé","Emblema","Mar","Medallas e insignias","Elementos arquitectónicos","Platos - Vajilla","Uniforme militar","Purgatorio","Jesuitas","Oficio / trabajo","Turbante","Vestiduras eclesiásticas","Hostia","Contemplación","Visión","Casulla","Tapete / tapiz","Nacimiento","Flechas","Bordado","Plantas","Herramientas de oficio","Biblioteca","Biblia","Pueblo","Penitencia","Nobles","Armas","Matrimonio","Cíngulo","Negro - negritud","Eucaristía","Papa","Jarra","Militar","Corona de laurel","Atril","Sueño","Pañuelo blanco","Peces","Sol y luna","Caída","Abanico","Monjes","Castillo","Mística","Látigo","Retablo / nicho","Lactación","Carruaje / carreta","Bonete","Campesino","Conquista española","Visita - encuentro","Ramo de flores","Canasto","Verdugo","Hacha","Sofá - silla","Procesión","Guirnalda","Casa","Herramientas de agricultura","Campo","Lectura","Predicación","Sudario","Taller","Celebración","Reunión","Vida ejemplar / venerable","Llanto","Riqueza","Escudo de monja","Juicio / jueces","Antorcha","Juguetes","Tejer / telar / rueca y huso","Estola","Violín","Plata - objetos de","Misterios","Bastón de mando","Petición","Balcón","Hilo","Sacramentos","Birrete","Mortificación","Candelabro","Campana","Pedestal","Educación","Caldero / olla","Patrocinio","Postrimerías","Mascota","Costumbres","Rueda arpada","Cultivo / huerto","Corte","Perla","Botella","Tocado","Murallas","Dosel","Mercenarios","Cocina","Espinas","Cuna","Lago","Vaca","Disciplina","Peregrinos","Santo Sudario","Política","Vaso","Bendición","Jinete","Farol / lámpara","Accidente / calamidad","Aguja / alfiler","Cautivo(s)","Pinceles","Partitura","Ermita","Camello","Anteojos","Mitología","Rosa","Sierra","Ministro","Convento","Ladrón","Ojos vendados","Musulmán","Esclavo","Apoteosis","Ánfora","Plaza","Ermitaño","Cofres","Noche","Pintar / pintor","América","Esponja","Órgano","Flauta","Tiendas de campaña","Equipaje","Orden militar","Pelea","Cartas","Sombrilla","Astrología / zodiaco","Pinzas","Universidad","Genealogía","Pentecostés","Comercio","Mercado","Agustínos","Caza","Mazo","Éxtasis","Evangelización","Juego","Madera","Acólito","Comunión","Limosna","Cañón","Globo Terraqueo","Prisión","Mapa / plano","África","Escribano","Tijeras","Chimenea","Escoba","Curación","Estaciones","Ciervo","Conversión","Vida conventual","Costa","Pipa / cigarrillo","Cuatro continentes","Guitarra","Coro","Tablas","Gallina","Amamantar","Jaula","Tambor","Asia","Pescador","Rendición","Europa","Barril","Cubiertos","Bodegón","Reloj de arena","Confesión","Sanedrín","Asesinato","Ritual","Baño","Tempestad","Danza","Cuerno","Muelle","Vanidad","Ganado","Joyero","Hospital","Recibimiento","Lobo","Cojín","Profeta","Alacena","Menorá","Pirámide","Reina","Ardilla","Vendas","Cortejo fúnebre","Instrumentos médicos","Palacio","Incienso","Azotamiento","Estudiante(s)","Baúl","Funeral","Compás","Escuadra","Reliquia","Enseñanza","Pólvora","Protestantes","Naufragio","Emperador","Conmemoración","Maíz","Puerto","Discapacitado","Dolientes","Máscara","Cereza","Caballete","Consuelo","Volcán","Levitación","Naranja","Pretendiente","Tocador","Algodón","Píxide","Piña","Mariposa","Limpieza","Exorcismo","Púlpito","Fiesta/diversión","Rescate","Piano","Desierto","Palanquín","Inquisición","Carne","Fauno","Tratado","Periódico","Cédula de Profesión","Eruditos","Catalejo","Manutergio","Invierno / nieve","Ninfa(s)","Isla","Silueta","Cementerio","Áxtasis","Cofradía","Rebelión / sublevación","Cepillo","Armadillo","Cometa","Terremoto","Macana","Arpón","Fresas","Fusilamiento","Celosía","Paleta","Artesano","Astrolabio","descriptores_id\":null}]","Tetera","Despedida"];
+const OBJETOS_RAW = ["No","Cruz","Flores","Libro","Pluma escritura","Espada / arma","Vara / bastón","Vara / Cayado","Objetos diversos","Cetro","Rosario","Palma martirio","Documento","Escapulario","Niño","Tela / Sudario","Báculo","Bandera - Estandarte","Custodia","Sombrero / indumentaria","Cirio/vela","Caña","Ropa propia","Alimento / pan","Corazón","Abanico","Fruta","Lanza / Albarda","Guantes","Hacha","Llave","Instrumento musical","Huso/aguja","Escopeta /mosquete","Calavera","Pañuelo","Rollo autoridad","Esfera / bola","Desconocido","Copa","Cuchillo","Pintura / Imagen","Pájaro","Oveja","Corona Espina/ flores/laurel","Disciplinas / Rejo","Cáliz / objeto sagrado","Bandeja","Corona / cetro","Bulto/estatua","Juguete / Juego","Báscula / balanza","Hostia","Mundo / Esfera","Arco","Canasta","objetos_id\":{\"Libro","Instrumento","Taza - Vajilla","Rienda animal","Sierra","Mazo","Incensario","Cadena","Pincel","objetos_id\":{\"Niño","objetos_id\":{\"Vara / bastón","Joya","Cuerda - lazo","Cartel","Animal otros","Moneda","Piedra","Ropa Eclesiastica - Ornamento","Tabaco / pipa","Concha","Llama / fuego","Reloj","Espejo","objetos_id\":{\"Flores","Instrumentos Pasión","Flecha","Lengua","Trompeta","Cabeza","Bolsa","Perro","Escuadra","Tenaza","Iglesia","Columna","Plato","Tejido - aguja","Caja pequeña","Martillo","Pez","Tijera","Jarrón","objetos_id\":{\"Cetro","Escoba","Torre","Escudo","objetos_id\":{\"Pluma escritura","Lentes - Catalejo","Laurel","Anillo","objetos_id\":{\"Cruz","Látigo","Escalera","Ancla","Sombrilla","Rama","Trigo","Guadaña","Grilletes","Mapa","objetos_id\":{\"Espada / arma","Cántaro","Clavos","Cinta","Pala","objetos_id\":{\"Documento","Ardilla","objetos_id\":{\"Palma martirio","Gato","Cartas Naipes","objetos_id\":{\"Bandera - Estandarte","objetos_id\":{\"Báculo","Agua / Fuente","Serpiente","objetos_id\":{\"Sombrero / indumentaria","objetos_id\":{\"Pañuelo","Collar","Silla","Zapatos","Cuerno abundancia","Tambor","Rueda","Barco","Árbol","Perfumero","objetos_id\":{\"Calavera","objetos_id\":{\"Escudo","objetos_id\":{\"Guantes","Hoz","Espiga / heno","Anzuelo","Cuchara","objetos_id\":{\"Canasta","objetos_id\":{\"Hacha","Macana","objetos_id\":{\"Llave","objetos_id\":{\"Cirio/vela","objetos_id\":{\"Escapulario","objetos_id\":{\"Vara / Cayado","Compás","Mitra / Tiara","Jaula","objetos_id\":{\"Fruta","Brújula","Letrero Cartela","Panel","Arado","Tetera","Frasco","Períodico","objetos_id\":{\"Cuerda - lazo","objetos_id\":{\"Corazón","objetos_id\":{\"Corona Espina/ flores/laurel","objetos_id\":{\"Plato","objetos_id\":{\"Rosario","objetos_id\":{\"Abanico","objetos_id\":{\"Arco","Prensa","Cilicios","Espuelas","Pompas jabón","objetos_id\":{\"Piedra","objetos_id\":{\"Tenaza","objetos_id\":{\"Flecha","Tablas ley","Estampa","Rayo","Tipo imprenta","Cañon","Cortina","Hisopo","objetos_id\":{\"Hostia","objetos_id\":{\"Lengua","objetos_id\":{\"Corona / cetro","objetos_id\":{\"Mitra / Tiara","objetos_id\":{\"Oveja","objetos_id\":{\"Huso/aguja","objetos_id\":{\"Copa","objetos_id\":{\"Mundo / Esfera","objetos_id\":{\"Columna","objetos_id\":{\"Escalera"];
+
+const ANTHROPIC_MODEL = "claude-sonnet-5";
+
+// Limites para achicar imagenes pesadas antes de mandarlas a la API
+// (mismo criterio que encode_image() en clasificar_imagenes.py).
+const MAX_IMG_DIM = 1568;
+const MAX_IMG_BYTES = 4500000;
+
+const COLUMNAS_ADMINISTRATIVAS = [
+  "registro", "titulo", "Fecha", "Autores", "Técnicas", "Ciudad_origen",
+  "Pais_origen", "Ciudad_actual", "Pais_actual", "Lugar ubicacion",
+];
+
+const COLUMNAS_CLASIFICACION = [
+  "Categoria1", "Categoria2", "Categoria3", "Categoria4", "Categoria5", "Categoria6",
+  "Simbolos", "Descriptores", "Síntesis", "Donante", "Escenarios", "Personajes centrales",
+  "Cartela_filacteria", "Tipo relato_visual", "Tipo_gestual", "Objetos personaje central",
+  "Complejo_gestual", "Fisiognomica", "Fisiognomica_imagen", "Rostro posición",
+  "Gesto1", "Gesto2", "Gesto3", "colectivo", "Género",
+  "Edad: niñez", "Presencia: niños", "Edad: adolescencia-juventud", "Edad: adulto", "Edad: anciano",
+  "Personaje: desnudo parcial / total", "Personaje: contacto corporal", "Presencia: animales",
+  "Escena: simple/compuesta", "Imagen dentro de la imagen", "Personajes: sagrados/profanos",
+];
+
+function fieldnames() {
+  return ["archivo_imagen", ...COLUMNAS_ADMINISTRATIVAS, ...COLUMNAS_CLASIFICACION, "notas_para_revision_humana"];
+}
+
+const CLASSIFY_TOOL = {
+  name: "clasificar_pintura",
+  description: "Registra la clasificacion iconografica/formal de una pintura colonial segun el esquema ARCA.",
+  input_schema: {
+    type: "object",
+    properties: {
+      categoria_ruta: {
+        type: "array",
+        items: { type: "string" },
+        description: "1 a 6 elementos: Categoria1, Categoria2, ... en orden, siguiendo una de las rutas existentes (o nueva si es necesario).",
+      },
+      categoria_nueva: { type: "boolean", description: "true si la ruta de categoria no existia en la lista y es una propuesta nueva" },
+      simbolos: { type: "array", items: { type: "string" } },
+      descriptores: { type: "array", items: { type: "string" } },
+      sintesis: {
+        type: "string",
+        description: "Sintesis objetiva de 100 a 200 palabras (ver reglas de redaccion arriba).",
+      },
+      donante: { type: "string" },
+      escenarios: { type: "array", items: { type: "string" }, description: "normalmente 1 solo valor, dominante" },
+      personajes_centrales: { type: "array", items: { type: "string" } },
+      cartela_filacteria: { type: "string" },
+      tipo_relato_visual: { type: "string" },
+      tipo_gestual: { type: "string" },
+      objetos_personaje_central: { type: "array", items: { type: "string" } },
+      complejo_gestual: { type: "string" },
+      postura_cuerpo: { type: "string", description: "campo Fisiognomica" },
+      encuadre_imagen: { type: "string", description: "campo Fisiognomica_imagen" },
+      rostro_posicion: { type: "string" },
+      gestos: {
+        type: "array",
+        items: { type: "string" },
+        maxItems: 3,
+        description: "hasta 3 gestos, en el formato de la lista de gestos conocidos",
+      },
+      gesto_revisar: { type: "boolean" },
+      colectivo: { type: "string", enum: ["Personaje colectivo", "Personaje individual", "No aplica"] },
+      genero: { type: "string", enum: ["Género masculino", "Género femenino", "Género masculino/femenino", "No aplica"] },
+      edad_ninez: { type: "boolean" },
+      presencia_ninos: { type: "boolean" },
+      edad_adolescencia_juventud: { type: "boolean" },
+      edad_adulto: { type: "boolean" },
+      edad_anciano: { type: "boolean" },
+      desnudo_parcial_total: { type: "boolean" },
+      contacto_corporal: { type: "boolean" },
+      presencia_animales: { type: "boolean" },
+      escena_compuesta: { type: "boolean", description: "true = 'Escena: compuesta', false = 'Escena: simple'" },
+      imagen_dentro_de_imagen: { type: "boolean" },
+      personajes_sagrados_profanos: {
+        type: "string",
+        enum: ["Personajes: sagrados", "Personajes: profanos", "Personajes: sagrados y profanos"],
+      },
+      notas_para_revision_humana: {
+        type: "string",
+        description: "cualquier duda, ambiguedad o campo de baja confianza que un humano deba revisar",
+      },
+    },
+    required: [
+      "categoria_ruta", "sintesis", "donante", "escenarios", "cartela_filacteria", "tipo_relato_visual",
+      "tipo_gestual", "complejo_gestual", "postura_cuerpo", "encuadre_imagen", "rostro_posicion",
+      "colectivo", "genero", "personajes_sagrados_profanos", "escena_compuesta",
+    ],
+  },
+};
+
+function buildCategoriaPaths(tree, prefix) {
+  prefix = prefix || [];
+  const entries = Object.entries(tree || {});
+  if (entries.length === 0) return [prefix];
+  let paths = [];
+  for (const [key, sub] of entries) {
+    paths = paths.concat(buildCategoriaPaths(sub, [...prefix, key]));
+  }
+  return paths;
+}
+
+function buildSystemPrompt(vocab, gestos, categoriaTree, personajes, simbolos, descriptores, objetos) {
+  const categoriaLines = buildCategoriaPaths(categoriaTree).map(p => p.join(" > ")).sort().join("\n");
+  const gestoLines = gestos.map(g => `- ${g.gesto}`).join("\n");
+  const topPersonajes = personajes.slice(0, 400).map(p => `- ${p}`).join("\n");
+  const topSimbolos = simbolos.map(s => `- ${s}`).join("\n");
+  const topDescriptores = descriptores.map(d => `- ${d}`).join("\n");
+  const topObjetos = objetos.map(o => `- ${o}`).join("\n");
+  const list = (arr) => arr.map(v => "- " + v).join("\n");
+
+  return `Eres un asistente experto en iconografia colonial hispanoamericana (siglos XVI-XIX),
+ayudando a catalogar imagenes para el proyecto ARCA (Jaime Borja).
+
+Tu tarea: mirar la imagen de una pintura/grabado colonial y clasificarla segun
+el esquema de columnas de la base de datos ARCA, devolviendo un JSON estricto
+mediante la herramienta \`clasificar_pintura\`.
+
+REGLAS GENERALES
+- Usa preferentemente los valores de las listas controladas que te doy abajo,
+  porque son el vocabulario REAL ya usado en ~27,000 registros de la base de
+  datos existente. Reutilizar valores existentes evita duplicados y variantes
+  inconsistentes (p.ej. "Agustin" vs "Agustín" vs "San Agustín").
+- Solo propon un valor nuevo (fuera de las listas) cuando de verdad no exista
+  nada parecido; en ese caso marca el campo \`revisar\` correspondiente en true
+  para que un humano lo confirme.
+- Los personajes se listan INDIVIDUALMENTE, nunca agrupados (ej: si aparecen
+  "la Virgen y dos angeles" se listan como ["Virgen", "Angel"], no como una
+  sola entrada). Excepcion: parejas indisolubles de una misma escena conocida
+  (ej. "Judit y Holofernes") pueden ir juntas si asi aparecen en la lista de
+  personajes conocidos.
+- Si un personaje es un santo y no esta ya en la lista de conocidos con el
+  titulo "San/Santa", pon el nombre y el titulo AL FINAL (ej. "Agustín (SAN)"),
+  siguiendo la convencion del proyecto.
+- Ten en cuenta la DERECHA de la pintura = IZQUIERDA de quien observa, al
+  describir gestos o posiciones relativas.
+- Los gestos son aproximados; elige el mas cercano de la lista. Si hay un
+  gesto claro que no calza con ninguno de la lista, descríbelo en el mismo
+  formato ("Accion mano/brazo: sentido") y marca \`gesto_revisar\` en true.
+- Si un campo no aplica a la imagen (p.ej. no hay cartela ni texto alguno),
+  usa el valor "Ninguna"/"No aplica" segun corresponda, no lo dejes ambiguo.
+- Para las columnas categoricas de Edad, Desnudo, Contacto corporal, Animales
+  e "Imagen dentro de la imagen" responde simplemente true/false: el script
+  se encarga de traducirlo al formato de la base de datos.
+- Escena: simple/compuesta -> "compuesta" si cuenta una historia, es alegorica,
+  historiada, o tiene muchos elementos visuales; "simple" en caso contrario.
+- No inventes fecha, autor, titulo ni lugar: esos campos los gestiona el
+  catalogador aparte y no se te piden aqui.
+
+## Categoria1 > Categoria2 > Categoria3 > Categoria4 > Categoria5 > Categoria6
+Elige la ruta EXISTENTE que mejor describa el tema iconografico principal de
+la pintura (santo representado, episodio mariologico, pasaje cristologico,
+tipo de retrato, etc). No necesitas llenar los 6 niveles: usa tantos como la
+ruta existente tenga y deja el resto vacio. Rutas existentes (una por linea,
+de mas general a mas especifica):
+${categoriaLines}
+
+## Donante (una opcion; identifica al patrocinador, no al tema principal)
+"Sin donante" es la categoria por defecto (la mayoria de las pinturas).
+- Sin donante: no hay figura ni inscripcion que identifique un patrocinador.
+- Indígenas: donante identificable por vestimenta/insignias/atributos indigenas,
+  en actitud devocional como donante (no cualquier personaje indigena del relato).
+- Español@s y crioll@s: donante con vestimenta o condicion de elites civiles
+  europeas o criollas, en actitud de patrocinador.
+- Monjas y/o clérigos: donante del estado eclesiastico (monjas, frailes,
+  sacerdotes, obispos) representado como patrocinador; distinguir de un santo
+  identificado por sus atributos iconograficos.
+- Donante posiblemente presente: un personaje podria ser el donante (mira al
+  espectador, ocupa una posicion destacada sin rol narrativo claro) pero sin
+  confirmacion suficiente.
+- Donante por el nombre: el donante se identifica solo por una inscripcion
+  (nombre/fecha/patrocinio), este o no representado visualmente.
+Lista completa de valores: ${list(vocab.donante)}
+
+## Escenarios (una opcion, la dominante)
+Definicion: el escenario es el espacio que situa la accion o estructura la
+composicion; clasifica el escenario DOMINANTE, no un objeto u elemento aislado.
+Reglas de precedencia (aplicalas en este orden ante ambiguedad):
+1. Si una alegoria/simbolo domina claramente el fondo -> "Escenario simbólico",
+   aunque aparezcan ciudad, paisaje o cielo.
+2. Si el cortinaje es el fondo dominante -> "Terrestre / cortinaje", aunque se
+   reconozca un templo o una habitacion.
+3. Si cielo y tierra tienen igual importancia -> "Celeste / terrestre", aunque
+   haya arquitectura o paisaje.
+4. Si el contenido es Juicio Final, Infierno, Purgatorio o Resurreccion ->
+   "Celeste / escatológico", aunque aparezcan cielo y tierra.
+5. Si es un paisaje pero una ciudad domina la composicion -> "Terrestre /
+   ciudad - poblado".
+6. Ante varias categorias posibles, elige la que ocupe mayor espacio visual o
+   estructure la composicion; los elementos secundarios NO cambian la eleccion.
+Definicion de cada valor:
+- Sin definir: fondo sin espacio identificable (color plano, degradado, o
+  calidad de imagen que impide verlo). No uses esta categoria si el fondo
+  tiene nubes, arquitectura, paisaje, interiores, simbolos u objetos
+  identificables.
+- Sin definir - claroscuro: fondo oscuro/negro con fuerte contraste luz-sombra
+  que domina la composicion; el entorno esta apenas insinuado. No usar si se
+  reconoce un interior o paisaje claro, o si la oscuridad es solo color plano
+  sin contraste luminico real.
+- Celeste: nubes, rompimientos de gloria, resplandores; figuras suspendidas,
+  angeles/santos en ambito celestial. No usar si el cielo es solo el fondo
+  natural de un paisaje.
+- Celeste / terrestre: cielo y tierra coexisten y ambos son relevantes (vision
+  o aparicion sobre un espacio terrestre identificable). No usar si solo hay
+  cielo (-> Celeste), ni si el cielo es fondo natural sin elemento sobrenatural.
+- Celeste / escatológico: Juicio Final, resurreccion de los muertos, purgatorio,
+  infierno, gloria eterna; requiere contenido escatologico explicito, no solo
+  cielo y tierra combinados.
+- Escenario simbólico: el espacio esta construido por una alegoria, metafora o
+  emblema (arbol genealogico, jardin simbolico, escudo, corazon, secuencia tipo
+  rosario, etc.) que organiza la composicion; el espacio fisico es secundario.
+- Terrestre / ciudad - poblado: exterior urbano (plazas, calles, mercados,
+  vistas de ciudad o pueblo reconocible al fondo).
+- Terrestre / interior casa-habitación: interior domestico o institucional con
+  mobiliario (dormitorio, sala, oficina, biblioteca). No usar si el cortinaje
+  domina el fondo, ni si es interior de templo.
+- Terrestre / interior templo: interior de iglesia, capilla, catedral o
+  convento, con altares, retablos, naves, pulpitos o elementos liturgicos;
+  incluye atrios cuando son parte funcional del templo.
+- Terrestre / cortinaje: cortinas o telas que ocupan y organizan visualmente
+  buena parte del fondo, con efecto escenografico teatral. Tiene PRECEDENCIA
+  sobre interior domestico o de templo si el cortinaje es el fondo dominante.
+- Terrestre / interior - paisaje: interior y paisaje exterior con presencia
+  visual equilibrada, tipicamente conectados por ventana, puerta, balcon o
+  galeria. No usar si el paisaje es apenas visible por una abertura pequeña.
+- Terrestre / paisaje: espacio natural exterior (bosque, jardin, montaña, rio,
+  campo) como escenario dominante. No usar si lo natural es solo un marco
+  decorativo (guirnaldas), o si domina una ciudad o un interior.
+- Espacios navales y marítimos: mar, oceano, puerto o embarcaciones (barcos,
+  galeones, canoas) como escenario dominante (navegacion, naufragios, combates
+  navales, desembarcos). No usar si la embarcacion es solo un atributo
+  simbolico/alegorico, o si el agua es un rio/lago/fuente secundario dentro de
+  un paisaje terrestre.
+
+## Tipo relato_visual (una opcion, la mas representativa)
+Clasifica la ESTRUCTURA NARRATIVA dominante, no el tema iconografico. Sigue
+este orden de decision y usa el PRIMER paso que aplique:
+1. ¿Hay varios episodios o momentos dentro de una misma composicion (recuadros,
+   secuencia narrativa, repeticion del mismo personaje en distintos momentos)?
+   -> "Historia" (narracion historiada). Gana este paso aunque el tema incluya
+   un milagro o una vision.
+2. ¿La finalidad es representar a un individuo o pequeño grupo sin desarrollar
+   una accion narrativa (actitud estatica, de "posar")? -> "Retrato" (incluye
+   santos representados de forma estatica, identificados por sus atributos).
+3. ¿El relato se construye mediante alegorias/metaforas/simbolos con una
+   enseñanza moral o espiritual (virtudes, vicios, vanitas, buena muerte,
+   fugacidad de la vida)? -> "Alegoría/moral".
+4. ¿El protagonista del relato es un territorio o una forma de vida? Si el
+   protagonista es la ciudad -> "Urbano"; si es el campo, la naturaleza o las
+   costumbres -> "Paisaje".
+5. ¿La finalidad principal es la contemplacion o devocion religiosa sin un
+   acontecimiento especifico? -> "Devoción".
+6. Si el protagonista es un santo con un episodio concreto: una experiencia
+   visionaria (extasis, aparicion contemplada, revelacion) -> "Visión"; una
+   accion extraordinaria de origen sobrenatural (curacion, resurreccion,
+   levitacion) -> "Milagros"; un episodio biografico ordinario (conversion,
+   predicacion, martirio, vida cotidiana) -> "Vida".
+Lista completa de valores: ${list(vocab.tipo_relato_visual)}
+
+## Tipo_gestual (una opcion)
+${list(vocab.tipo_gestual)}
+("Gesto" = hay gesto corporal significativo; "Objeto" = el sentido se
+transmite por un objeto/atributo sin gesto destacable; "Gesto-objeto" = ambos;
+"No aplica" = ni gesto ni objeto relevante)
+
+## Complejo_gestual (una opcion)
+${list(vocab.complejo_gestual)}
+
+## Fisiognomica = postura corporal (una opcion; del personaje central o el
+mas relevante de la escena)
+- Alzado: sostenido/levantado por otra persona, sin apoyar el cuerpo en el
+  suelo (p.ej. el Niño Jesus en brazos). Si ademas la persona que sostiene
+  esta de pie usa "De pie Alzando"; si esta arrodillada, "Arrodillado
+  Alzando"; si esta sentada, "Sentado alzando".
+- Ambiguo o no notorio: la postura no puede determinarse (busto, cabeza
+  aislada, figura oculta parcialmente).
+- Arrodillado: apoyado sobre una o ambas rodillas (oracion, adoracion,
+  penitencia, homenaje).
+- Arrodillado Alzando: arrodillado y ademas sostiene fisicamente a otra
+  persona.
+- De pie: erguido sobre uno o ambos pies, estatico o caminando.
+- De pie Alzando: de pie y sostiene fisicamente a otra persona (p.ej. la
+  Virgen con el Niño, de pie).
+- De pie inclinado: de pie con el cuerpo claramente inclinado hacia
+  adelante/atras/un lado (reverencia, flexion del tronco).
+- Ecuestre: montando un caballo u otro animal de monta.
+- Elevación: suspendido o flotando en el espacio por una accion sobrenatural
+  (arrobamiento, extasis, ascension, sostenido por nubes o angeles SIN
+  contacto fisico de otra persona; si lo sostiene otra persona, es "Alzado").
+- Postrado/agachado: cuerpo inclinado hacia el suelo o apoyado parcialmente en
+  el, sin estar completamente tendido (agachado, en cuclillas, prosternado).
+- Sentado: apoyado sobre un asiento, trono, banco o roca.
+- Sentado alzando: sentado y ademas sostiene fisicamente a otra persona.
+- Tendido: orientacion horizontal, apoyado sobre una superficie (dormido,
+  difunto, enfermo en cama, sepulcro).
+- No aplica: no hay figuras humanas cuya postura pueda clasificarse
+  (naturaleza muerta, objetos, paisaje vacio).
+Lista completa de valores: ${list(vocab.postura_cuerpo)}
+
+## Fisiognomica_imagen = encuadre (una opcion)
+${list(vocab.encuadre_imagen)}
+
+## Rostro posición (una opcion)
+${list(vocab.rostro_posicion)}
+
+## Cartela_filacteria = tipo de escritura/iconotexto (una opcion; si coexisten
+2 o mas tipos distintos usa "Varios iconotextos"). Clasifica el SOPORTE
+material del texto, no su contenido.
+- Ninguna: no hay ningun texto representado (categoria por defecto).
+- Filacteria: texto que sale de la boca de un personaje simulando su habla,
+  enrollado o no.
+- Cartela: texto contenido dentro de un cartucho, placa o marco independiente
+  de la escena.
+- Cinta: texto sobre una banda o pergamino enrollado, a veces sostenido por
+  personajes o angeles.
+- Escritura en Libro: texto legible en las paginas de un libro abierto.
+- Inscripción: texto escrito directo sobre la superficie (firma, fecha,
+  nombre) sin un soporte grafico propio.
+- Varios iconotextos: coexisten 2 o mas de los tipos anteriores.
+Lista completa de valores: ${list(vocab.cartela_filacteria)}
+
+## Gestos conocidos (Gesto1/Gesto2/Gesto3, hasta 3, en orden de importancia)
+${gestoLines}
+
+## Personajes centrales mas frecuentes en la base (reutiliza si aplica)
+${topPersonajes}
+
+## Simbolos: criterios de seleccion
+Selecciona solo elementos con significado iconografico reconocido en la
+tradicion cristiana de los siglos XVI-XVIII (identifican personajes,
+representan conceptos religiosos/doctrinales, virtudes/vicios, o tienen valor
+liturgico). No registres objetos comunes sin funcion simbolica evidente ni
+elementos puramente decorativos; prioriza los simbolos que participan
+activamente en la interpretacion de la imagen.
+Simbolos conocidos (reutiliza si aplica):
+${topSimbolos}
+
+## Descriptores: criterios de seleccion
+Elige entre 5 y 15 descriptores (segun la complejidad de la imagen) que
+resuman su contenido para la recuperacion documental, en este orden de
+prioridad: 1) tema principal, 2) accion principal, 3) personajes, 4) objetos
+relevantes, 5) espacios importantes, 6) actividades, 7) contexto cultural o
+religioso. Evita detalles secundarios o accesorios y no inventes terminos
+fuera del vocabulario controlado.
+Descriptores conocidos (reutiliza si aplica):
+${topDescriptores}
+
+## Síntesis (texto libre, entre 100 y 200 palabras)
+Redacta una sintesis OBJETIVA de la pintura en tercera persona y tiempo
+presente: sin interpretacion, sin hipotesis, sin lenguaje historiografico, y
+sin expresiones como "probablemente/parece/quiza/posiblemente" salvo que la
+identificacion sea realmente incierta. Orden de observacion: 1) que
+representa la pintura (tema principal), 2) personajes que aparecen, 3) accion
+que sucede, 4) escenario donde ocurre, 5) objetos y atributos que identifican
+a los personajes, 6) elementos complementarios relevantes (donantes,
+iconotextos, simbolos destacados). Cierra mencionando el ambiente general y la
+organizacion visual, sin interpretar su significado.
+
+## Objetos de personaje central conocidos (reutiliza si aplica)
+${topObjetos}
+`;
+}
+
+function rowFromResult(result) {
+  const row = {};
+  const ruta = (result.categoria_ruta || []).slice(0, 6);
+  for (let i = 0; i < 6; i++) row[`Categoria${i + 1}`] = ruta[i] || "";
+
+  row["Simbolos"] = (result.simbolos || []).join(", ");
+  row["Descriptores"] = (result.descriptores || []).join(", ");
+  row["Síntesis"] = result.sintesis || "";
+  row["Donante"] = result.donante || "";
+  row["Escenarios"] = (result.escenarios || []).join(", ");
+  row["Personajes centrales"] = (result.personajes_centrales || []).join(", ");
+  row["Cartela_filacteria"] = result.cartela_filacteria || "";
+  row["Tipo relato_visual"] = result.tipo_relato_visual || "";
+  row["Tipo_gestual"] = result.tipo_gestual || "";
+  row["Objetos personaje central"] = (result.objetos_personaje_central || []).join(", ");
+  row["Complejo_gestual"] = result.complejo_gestual || "";
+  row["Fisiognomica"] = result.postura_cuerpo || "";
+  row["Fisiognomica_imagen"] = result.encuadre_imagen || "";
+  row["Rostro posición"] = result.rostro_posicion || "";
+
+  const gestos = (result.gestos || []).slice(0, 3);
+  for (let i = 0; i < 3; i++) row[`Gesto${i + 1}`] = gestos[i] || "";
+
+  row["colectivo"] = result.colectivo || "";
+  row["Género"] = result.genero || "";
+
+  const boolMap = {
+    edad_ninez: "Edad: niñez",
+    presencia_ninos: "Presencia: niños",
+    edad_adolescencia_juventud: "Edad: adolescencia-juventud",
+    edad_adulto: "Edad: adulto",
+    edad_anciano: "Edad: anciano",
+    desnudo_parcial_total: "Personaje: desnudo parcial / total",
+    contacto_corporal: "Personaje: contacto corporal",
+    presencia_animales: "Presencia: animales",
+    imagen_dentro_de_imagen: "Imagen dentro de la imagen",
+  };
+  for (const [field, column] of Object.entries(boolMap)) {
+    row[column] = result[field] ? column : "";
+  }
+
+  row["Escena: simple/compuesta"] = result.escena_compuesta ? "Escena: compuesta" : "Escena: simple";
+  row["Personajes: sagrados/profanos"] = result.personajes_sagrados_profanos || "";
+  return row;
+}
+
+/* ============================================================
+   CSV (formato identico al que generaba el backend Python:
+   delimitador ";" , BOM utf-8, saltos de linea \r\n)
+   ============================================================ */
+function csvEscape(value) {
+  const s = (value ?? "").toString();
+  if (/[;"\n\r]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
+  return s;
+}
+
+function filasToCsv(rows) {
+  const cols = fieldnames();
+  const lines = [cols.join(";")];
+  rows.forEach(row => lines.push(cols.map(c => csvEscape(row[c])).join(";")));
+  return "\uFEFF" + lines.join("\r\n") + "\r\n";
+}
+
+function descargarCsv(rows) {
+  if (rows.length === 0) { alert("Todavía no hay filas guardadas para descargar. Clasifique una imagen y presione 'Guardar' primero."); return; }
+  const csv = filasToCsv(rows);
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "clasificaciones_nuevas.csv";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+/* ============================================================
+   Imagen: redimensionar/comprimir en el navegador (equivalente a
+   encode_image() en clasificar_imagenes.py) antes de mandarla a
+   la API, para que las fotos/escaneos pesados no fallen.
+   ============================================================ */
+function resizeImageToBase64(file, maxDim = MAX_IMG_DIM, maxBytes = MAX_IMG_BYTES) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      let { width, height } = img;
+      if (width > maxDim || height > maxDim) {
+        const scale = Math.min(maxDim / width, maxDim / height);
+        width = Math.max(1, Math.round(width * scale));
+        height = Math.max(1, Math.round(height * scale));
+      }
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#ffffff"; // fondo blanco por si la imagen original tiene transparencia
+      ctx.fillRect(0, 0, width, height);
+      ctx.drawImage(img, 0, 0, width, height);
+      URL.revokeObjectURL(url);
+
+      let quality = 0.9;
+      const tryEncode = () => {
+        canvas.toBlob(blob => {
+          if (!blob) { reject(new Error("No se pudo procesar la imagen")); return; }
+          if (blob.size <= maxBytes || quality <= 0.4) {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result.split(",")[1]);
+            reader.onerror = () => reject(new Error("No se pudo leer la imagen procesada"));
+            reader.readAsDataURL(blob);
+          } else {
+            quality -= 0.1;
+            tryEncode();
+          }
+        }, "image/jpeg", quality);
+      };
+      tryEncode();
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("No se pudo leer el archivo de imagen")); };
+    img.src = url;
+  });
+}
+
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+function mensajeErrorLegible(msg) {
+  const m = (msg || "").toString();
+  if (/<html/i.test(m) || /cloudflare/i.test(m)) {
+    return "Error temporal de conexion con el servidor de Anthropic (corte breve de red, no es un problema de la app). Proba de nuevo en un momento.";
+  }
+  return m;
+}
+
+async function clasificarConClaude(apiKey, base64, filename, maxRetries = 3) {
+  let lastErr;
+  for (let attempt = 1; attempt <= maxRetries; attempt++) {
+    try {
+      const res = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-api-key": apiKey,
+          "anthropic-version": "2023-06-01",
+          "anthropic-dangerous-direct-browser-access": "true",
+        },
+        body: JSON.stringify({
+          model: ANTHROPIC_MODEL,
+          max_tokens: 2048,
+          system: [{ type: "text", text: SYSTEM_PROMPT, cache_control: { type: "ephemeral" } }],
+          tools: [CLASSIFY_TOOL],
+          tool_choice: { type: "tool", name: "clasificar_pintura" },
+          messages: [{
+            role: "user",
+            content: [
+              { type: "image", source: { type: "base64", media_type: "image/jpeg", data: base64 } },
+              { type: "text", text: `Clasifica esta pintura colonial (${filename}) segun el esquema ARCA.` },
+            ],
+          }],
+        }),
+      });
+      const text = await res.text();
+      let data;
+      try {
+        data = text ? JSON.parse(text) : {};
+      } catch (e) {
+        throw new Error(mensajeErrorLegible(text) || `HTTP ${res.status}`);
+      }
+      if (!res.ok) throw new Error(data.error?.message || `HTTP ${res.status}`);
+      const toolUse = (data.content || []).find(b => b.type === "tool_use");
+      if (!toolUse) throw new Error("La respuesta no incluyo una clasificacion");
+      return toolUse.input;
+    } catch (e) {
+      lastErr = e;
+      if (attempt < maxRetries) await sleep(2 ** attempt * 1000);
+    }
+  }
+  throw new Error(`No se pudo clasificar ${filename}: ${mensajeErrorLegible(lastErr.message)}`);
+}
+
+/* ============================================================
+   Configuracion de campos de la interfaz
+   ============================================================ */
+const ADMIN_FIELDS = [
+  ["registro", "Registro"], ["titulo", "Titulo"], ["Fecha", "Fecha"], ["Autores", "Autores"],
+  ["Técnicas", "Tecnica"], ["Ciudad_origen", "Ciudad origen"], ["Pais_origen", "Pais origen"],
+  ["Ciudad_actual", "Ciudad actual"], ["Pais_actual", "Pais actual"], ["Lugar ubicacion", "Lugar/ubicacion"],
+];
+
+const CLASS_FIELDS = [
+  { key: "Simbolos", label: "Simbolos (separados por coma)", type: "text", listId: "dl-simbolos" },
+  { key: "Descriptores", label: "Descriptores (coma)", type: "text", listId: "dl-descriptores" },
+  { key: "Donante", label: "Donante", type: "select", vocabKey: "donante" },
+  { key: "Escenarios", label: "Escenarios", type: "select", vocabKey: "escenarios" },
+  { key: "Personajes centrales", label: "Personajes centrales (coma)", type: "text", listId: "dl-personajes" },
+  { key: "Cartela_filacteria", label: "Cartela / filacteria", type: "select", vocabKey: "cartela_filacteria" },
+  { key: "Tipo relato_visual", label: "Tipo de relato visual", type: "select", vocabKey: "tipo_relato_visual" },
+  { key: "Tipo_gestual", label: "Tipo gestual", type: "select", vocabKey: "tipo_gestual" },
+  { key: "Objetos personaje central", label: "Objetos de personaje central (coma)", type: "text", listId: "dl-objetos" },
+  { key: "Complejo_gestual", label: "Complejo gestual", type: "select", vocabKey: "complejo_gestual" },
+  { key: "Fisiognomica", label: "Postura corporal", type: "select", vocabKey: "postura_cuerpo" },
+  { key: "Fisiognomica_imagen", label: "Encuadre de la imagen", type: "select", vocabKey: "encuadre_imagen" },
+  { key: "Rostro posición", label: "Posicion del rostro", type: "select", vocabKey: "rostro_posicion" },
+  { key: "Gesto1", label: "Gesto 1", type: "select", vocabList: "gestos" },
+  { key: "Gesto2", label: "Gesto 2", type: "select", vocabList: "gestos" },
+  { key: "Gesto3", label: "Gesto 3", type: "select", vocabList: "gestos" },
+  { key: "colectivo", label: "Colectivo / individual", type: "select", options: ["Personaje colectivo", "Personaje individual", "No aplica"] },
+  { key: "Género", label: "Genero", type: "select", options: ["Género masculino", "Género femenino", "Género masculino/femenino", "No aplica"] },
+];
+
+const BOOL_FIELDS = [
+  ["Edad: niñez", "Edad: niñez"],
+  ["Presencia: niños", "Presencia de niños"],
+  ["Edad: adolescencia-juventud", "Edad: adolescencia/juventud"],
+  ["Edad: adulto", "Edad: adulto"],
+  ["Edad: anciano", "Edad: anciano"],
+  ["Personaje: desnudo parcial / total", "Desnudo parcial/total"],
+  ["Personaje: contacto corporal", "Contacto corporal"],
+  ["Presencia: animales", "Presencia de animales"],
+  ["Imagen dentro de la imagen", "Imagen dentro de la imagen"],
+];
+
+const FINAL_FIELDS = [
+  { key: "Escena: simple/compuesta", label: "Escena", type: "select", options: ["Escena: simple", "Escena: compuesta"] },
+  { key: "Personajes: sagrados/profanos", label: "Personajes sagrados/profanos", type: "select", options: ["Personajes: sagrados", "Personajes: profanos", "Personajes: sagrados y profanos"] },
+];
+
+/* ============================================================
+   Estado y arranque
+   ============================================================ */
+let VOCAB = null;
+let SYSTEM_PROMPT = null;
+let cards = {};
+let cardCounter = 0;
+const LS_KEY = "arca_anthropic_api_key";
+
+function getApiKey() {
+  return (document.getElementById("apikey-input").value || "").trim() || localStorage.getItem(LS_KEY) || "";
+}
+
+function actualizarEstado() {
+  const dot = document.getElementById("status-dot");
+  const hint = document.getElementById("apikey-hint");
+  if (getApiKey()) {
+    dot.className = "dot ok";
+    dot.title = "API key lista (guardada solo en este navegador)";
+    hint.textContent = "API key guardada en este navegador ✓";
+    hint.className = "hint-ok";
+  } else {
+    dot.className = "dot err";
+    dot.title = "Falta pegar su API key de Anthropic";
+    hint.textContent = "Pegar su API key a continuación";
+    hint.className = "";
+  }
+}
+
+function initApiKeyBar() {
+  const input = document.getElementById("apikey-input");
+  const guardada = localStorage.getItem(LS_KEY);
+  if (guardada) input.value = guardada;
+  actualizarEstado();
+
+  document.getElementById("btn-apikey-guardar").addEventListener("click", () => {
+    const key = input.value.trim();
+    if (!key) { alert("Pegue su API key primero."); return; }
+    localStorage.setItem(LS_KEY, key);
+    actualizarEstado();
+    const msg = document.getElementById("apikey-msg");
+    msg.textContent = "Key guardada en este navegador.";
+    setTimeout(() => { msg.textContent = ""; }, 3000);
+  });
+
+  document.getElementById("btn-apikey-mostrar").addEventListener("click", (e) => {
+    const showing = input.type === "text";
+    input.type = showing ? "password" : "text";
+    e.target.textContent = showing ? "Mostrar" : "Ocultar";
+  });
+
+  document.getElementById("btn-apikey-borrar").addEventListener("click", () => {
+    input.value = "";
+    localStorage.removeItem(LS_KEY);
+    actualizarEstado();
+    const msg = document.getElementById("apikey-msg");
+    msg.textContent = "Key borrada.";
+    setTimeout(() => { msg.textContent = ""; }, 3000);
+  });
+}
+
+function buildDatalist(id, values) {
+  let dl = document.getElementById(id);
+  if (dl) dl.remove();
+  dl = document.createElement("datalist");
+  dl.id = id;
+  (values || []).forEach(v => {
+    const opt = document.createElement("option");
+    opt.value = v;
+    dl.appendChild(opt);
+  });
+  document.body.appendChild(dl);
+}
+
+function slug(key) {
+  return key.replace(/[^a-zA-Z0-9]/g, "_");
+}
+
+function refrescarDatalistsAdmin() {
+  // Autocompletado con valores ya usados en filas guardadas de esta sesion
+  // (no hay CSV en el servidor para leer historial entre sesiones).
+  const guardadas = Object.values(cards).filter(c => c.status === "guardado").map(c => c.row);
+  ADMIN_FIELDS.forEach(([key]) => {
+    const valores = Array.from(new Set(guardadas.map(r => (r[key] || "").trim()).filter(Boolean))).sort();
+    buildDatalist(`dl-admin-${slug(key)}`, valores);
+  });
+}
+
+function cargarReferencias() {
+  const categoria1 = Array.from(new Set(buildCategoriaPaths(CATEGORIA_TREE_RAW).map(p => p[0]).filter(Boolean))).sort();
+  VOCAB = {
+    vocab: VOCAB_RAW,
+    gestos: GESTOS_RAW.map(g => g.gesto).sort(),
+    categoria_tree: CATEGORIA_TREE_RAW,
+    categoria1,
+    personajes: PERSONAJES_RAW,
+    simbolos: SIMBOLOS_RAW,
+    descriptores: DESCRIPTORES_RAW,
+    objetos: OBJETOS_RAW,
+  };
+
+  buildDatalist("dl-simbolos", VOCAB.simbolos);
+  buildDatalist("dl-descriptores", VOCAB.descriptores);
+  buildDatalist("dl-personajes", VOCAB.personajes);
+  buildDatalist("dl-objetos", VOCAB.objetos);
+  refrescarDatalistsAdmin();
+
+  SYSTEM_PROMPT = buildSystemPrompt(VOCAB_RAW, GESTOS_RAW, CATEGORIA_TREE_RAW, PERSONAJES_RAW, SIMBOLOS_RAW, DESCRIPTORES_RAW, OBJETOS_RAW);
+}
+
+function escapeHtml(value) {
+  return (value ?? "").toString().replace(/[&<>'"]/g, char => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  })[char]);
+}
+
+function selectOptions(values, current) {
+  const list = values ? [...values] : [];
+  // Si el valor actual (p.ej. sugerido por la IA) no esta en la lista
+  // controlada, lo agregamos igual para no perderlo silenciosamente.
+  const esNuevo = current && !list.includes(current);
+  if (esNuevo) list.unshift(current);
+  return ["", ...list].map(v =>
+    `<option value="${escapeHtml(v)}" ${v === current ? "selected" : ""}>${v === "" ? "-" : escapeHtml(v)}${v === current && esNuevo ? " (nueva)" : ""}</option>`
+  ).join("");
+}
+
+function categoriaOptionsFor(row, level) {
+  let node = (VOCAB && VOCAB.categoria_tree) || {};
+  for (let i = 1; i < level; i++) {
+    const v = row[`Categoria${i}`];
+    if (!v || typeof node[v] !== "object") return [];
+    node = node[v];
+  }
+  return Object.keys(node).sort();
+}
+
+function renderCategoriaFields(row, cardId) {
+  let html = "";
+  for (let level = 1; level <= 6; level++) {
+    const key = `Categoria${level}`;
+    const value = row[key] || "";
+    const options = categoriaOptionsFor(row, level);
+    const inputId = `f-${cardId}-${key}`;
+    html += `
+      <div class="field">
+        <label for="${inputId}">Categoria ${level}</label>
+        <select id="${inputId}" data-key="${key}" data-catlevel="${level}" ${options.length === 0 && !value ? "disabled" : ""}>${selectOptions(options, value)}</select>
+      </div>`;
+  }
+  return html;
+}
+
+function renderFieldGroup(fields, row, cardId) {
+  return fields.map(field => {
+    const value = row[field.key] ?? "";
+    const inputId = `f-${cardId}-${field.key}`;
+    if (field.type === "select") {
+      const options = field.vocabKey ? VOCAB.vocab[field.vocabKey] : (field.vocabList ? VOCAB[field.vocabList] : field.options);
+      return `
+        <div class="field">
+          <label for="${inputId}">${field.label}</label>
+          <select id="${inputId}" data-key="${field.key}">${selectOptions(options, value)}</select>
+        </div>`;
+    }
+    const listAttr = field.listId ? ` list="${field.listId}"` : "";
+    return `
+      <div class="field">
+        <label for="${inputId}">${field.label}</label>
+        <input type="text" id="${inputId}" data-key="${field.key}" value="${escapeHtml(value)}"${listAttr} />
+      </div>`;
+  }).join("");
+}
+
+function renderBooleanGrid(row, cardId) {
+  return `
+    <div class="checkbox-grid">${BOOL_FIELDS.map(([key, label]) => {
+      const checked = row[key] ? "checked" : "";
+      const inputId = `f-${cardId}-bool-${key}`;
+      return `
+        <div class="field checkbox">
+          <input type="checkbox" id="${inputId}" data-boolkey="${key}" ${checked} />
+          <label for="${inputId}">${label}</label>
+        </div>`;
+    }).join("")}</div>`;
+}
+
+function badgeLabel(status) {
+  return {
+    pendiente: "Pendiente",
+    clasificando: "Clasificando...",
+    listo: "Listo para revisar",
+    guardado: "Guardado",
+    error: "Error",
+  }[status] || status;
+}
+
+function botonClasificarLabel(status) {
+  return {
+    pendiente: "Clasificar",
+    clasificando: "Clasificando...",
+    error: "Reintentar",
+    listo: "Reclasificar",
+    guardado: "Reclasificar",
+  }[status] || "Clasificar";
+}
+
+function nombreYaCargado(nombre, exceptoId) {
+  return Object.values(cards).some(c => c.id !== exceptoId && c.file.name === nombre);
+}
+
+function cardHtml(card) {
+  const row = card.row || {};
+  const duplicate = nombreYaCargado(card.file.name, card.id) ? `<span class="badge duplicado">nombre repetido en esta sesión</span>` : "";
+  const bodyContent = (card.status === "listo" || card.status === "guardado") ? `
+    <fieldset><legend>Metadatos opcionales</legend>${renderFieldGroup(ADMIN_FIELDS.map(([key, label]) => ({ key, label, type: "text", listId: `dl-admin-${slug(key)}` })), row, card.id)}</fieldset>
+    <fieldset><legend>Categoría</legend>${renderCategoriaFields(row, card.id)}</fieldset>
+    <fieldset><legend>Clasificación sugerida</legend>${renderFieldGroup(CLASS_FIELDS, row, card.id)}</fieldset>
+    <fieldset><legend>Edad / presencia / características</legend>${renderBooleanGrid(row, card.id)}</fieldset>
+    <fieldset><legend>Escena y personajes</legend>${renderFieldGroup(FINAL_FIELDS, row, card.id)}</fieldset>
+    <div class="field"><label>Síntesis</label><textarea rows="4" data-key="Síntesis">${escapeHtml(row["Síntesis"])}</textarea></div>
+    <div class="field"><label>Notas para revisión humana</label><textarea rows="3" data-key="notas_para_revision_humana">${escapeHtml(row["notas_para_revision_humana"])}</textarea></div>`
+    : card.status === "error" ? `<div class="error-msg">${escapeHtml(card.errorMsg || "Error desconocido")}</div>` : "";
+
+  return `
+    <div class="thumb-row">
+      <img class="thumb" src="${card.objectUrl}" alt="Imagen ${escapeHtml(card.file.name)}" />
+      <div class="meta">
+        <div class="filename">${escapeHtml(card.file.name)}</div>
+        <span class="badge ${card.status}">${badgeLabel(card.status)}</span>
+        ${duplicate}
+        <div><span class="toggle-link" data-action="toggle">${card.expanded ? "Ocultar campos" : "Ver/editar campos"}</span></div>
+      </div>
+    </div>
+    <div class="body">${bodyContent}</div>
+    <div class="actions">
+      <button class="secondary small" data-action="reclasificar" ${card.status === "clasificando" ? "disabled" : ""}>${botonClasificarLabel(card.status)}</button>
+      <button class="small" data-action="guardar" ${card.status !== "listo" ? "disabled" : ""}>Guardar</button>
+    </div>`;
+}
+
+function renderCard(card) {
+  let element = document.getElementById(card.id);
+  if (!element) {
+    element = document.createElement("div");
+    element.className = "card";
+    element.id = card.id;
+    document.getElementById("grid").appendChild(element);
+  }
+  element.classList.toggle("expanded", !!card.expanded);
+  element.innerHTML = cardHtml(card);
+  element.querySelector('[data-action="toggle"]')?.addEventListener("click", () => {
+    card.expanded = !card.expanded;
+    renderCard(card);
+  });
+  element.querySelector('[data-action="reclasificar"]')?.addEventListener("click", () => clasificarCard(card));
+  element.querySelector('[data-action="guardar"]')?.addEventListener("click", () => guardarCard(card));
+  element.querySelectorAll("[data-key]").forEach(input => {
+    input.addEventListener("input", () => { card.row[input.dataset.key] = input.value; });
+    input.addEventListener("change", () => { card.row[input.dataset.key] = input.value; });
+  });
+  element.querySelectorAll("[data-boolkey]").forEach(input => {
+    input.addEventListener("change", () => { card.row[input.dataset.boolkey] = input.checked ? input.dataset.boolkey : ""; });
+  });
+  element.querySelectorAll("[data-catlevel]").forEach(select => {
+    select.addEventListener("change", () => {
+      const level = parseInt(select.dataset.catlevel, 10);
+      card.row[select.dataset.key] = select.value;
+      // Al cambiar un nivel, los niveles mas especificos ya no son validos.
+      for (let l = level + 1; l <= 6; l++) card.row[`Categoria${l}`] = "";
+      renderCard(card);
+    });
+  });
+  updateToolbarInfo();
+}
+
+function updateToolbarInfo() {
+  const all = Object.values(cards);
+  const ready = all.filter(c => c.status === "listo").length;
+  const saved = all.filter(c => c.status === "guardado").length;
+  document.getElementById("toolbar-info").textContent = `${all.length} imágenes cargadas · ${ready} listas · ${saved} guardadas`;
+}
+
+function agregarArchivos(files) {
+  document.getElementById("empty-hint").style.display = "none";
+  Array.from(files).forEach(file => {
+    const id = `card-${++cardCounter}`;
+    const card = { id, file, status: "pendiente", expanded: false, objectUrl: URL.createObjectURL(file), row: { archivo_imagen: file.name } };
+    cards[id] = card;
+    renderCard(card);
+    clasificarCard(card);
+  });
+}
+
+async function clasificarCard(card) {
+  const apiKey = getApiKey();
+  if (!apiKey) {
+    card.status = "error";
+    card.errorMsg = "Pegue su API key de Anthropic arriba y haga clic en 'Guardar' primero.";
+    card.expanded = true;
+    renderCard(card);
+    return;
+  }
+  if (!SYSTEM_PROMPT) {
+    card.status = "error";
+    card.errorMsg = "Los datos de referencia todavia no cargaron. Espera un segundo y reintenta.";
+    card.expanded = true;
+    renderCard(card);
+    return;
+  }
+  card.status = "clasificando";
+  renderCard(card);
+  try {
+    const base64 = await resizeImageToBase64(card.file);
+    const result = await clasificarConClaude(apiKey, base64, card.file.name);
+
+    const row = { archivo_imagen: card.file.name };
+    COLUMNAS_ADMINISTRATIVAS.forEach(col => { row[col] = ""; });
+    Object.assign(row, rowFromResult(result));
+    let notas = result.notas_para_revision_humana || "";
+    if (result.categoria_nueva) notas = "[CATEGORIA NUEVA - revisar] " + notas;
+    if (result.gesto_revisar) notas = "[GESTO NO ESTANDAR - revisar] " + notas;
+    row["notas_para_revision_humana"] = notas;
+
+    card.row = row;
+    card.status = "listo";
+    card.expanded = true;
+  } catch (error) {
+    card.status = "error";
+    card.errorMsg = error.message;
+    card.expanded = true;
+  }
+  renderCard(card);
+}
+
+function guardarCard(card) {
+  card.status = "guardado";
+  renderCard(card);
+  refrescarDatalistsAdmin();
+}
+
+document.getElementById("btn-clasificar-todas").addEventListener("click", () => {
+  Object.values(cards).filter(card => card.status === "pendiente" || card.status === "error").forEach(clasificarCard);
+});
+
+document.getElementById("btn-guardar-todas").addEventListener("click", () => {
+  const listas = Object.values(cards).filter(card => card.status === "listo");
+  if (!listas.length) { alert("No hay imágenes listas para guardar."); return; }
+  listas.forEach(card => { card.status = "guardado"; renderCard(card); });
+  refrescarDatalistsAdmin();
+});
+
+document.getElementById("btn-descargar-csv").addEventListener("click", () => {
+  const guardadas = Object.values(cards).filter(card => card.status === "guardado").map(card => card.row);
+  descargarCsv(guardadas);
+});
+
+const dropzone = document.getElementById("dropzone");
+const fileInput = document.getElementById("file-input");
+
+dropzone.addEventListener("click", () => fileInput.click());
+fileInput.addEventListener("change", e => agregarArchivos(e.target.files));
+
+["dragenter", "dragover"].forEach(event =>
+  dropzone.addEventListener(event, e => { e.preventDefault(); dropzone.classList.add("drag"); })
+);
+["dragleave", "drop"].forEach(event =>
+  dropzone.addEventListener(event, e => { e.preventDefault(); dropzone.classList.remove("drag"); })
+);
+dropzone.addEventListener("drop", e => agregarArchivos(e.dataTransfer.files));
+
+cargarReferencias();
+initApiKeyBar();
+
+</script>
+</body>
+</html>
