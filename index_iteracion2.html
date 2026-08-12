@@ -761,26 +761,35 @@ const ADMIN_FIELDS = [
   ["Ciudad_actual", "Ciudad actual"], ["Pais_actual", "Pais actual"], ["Lugar ubicacion", "Lugar/ubicacion"],
 ];
 
+// NOTA: "hidden: true" oculta el campo en la tarjeta de revisión (por pedido
+// del usuario, "por el momento"), pero el campo se sigue clasificando con IA
+// y se sigue exportando en el CSV normalmente. Para volver a mostrarlo alcanza
+// con borrar (o poner en false) su "hidden".
 const CLASS_FIELDS = [
   { key: "Simbolos", label: "Simbolos (separados por coma)", type: "text", listId: "dl-simbolos" },
   { key: "Descriptores", label: "Descriptores (coma)", type: "text", listId: "dl-descriptores" },
   { key: "Donante", label: "Donante", type: "select", vocabKey: "donante" },
   { key: "Escenarios", label: "Escenarios", type: "select", vocabKey: "escenarios" },
   { key: "Personajes centrales", label: "Personajes centrales (coma)", type: "text", listId: "dl-personajes" },
-  { key: "Cartela_filacteria", label: "Cartela / filacteria", type: "select", vocabKey: "cartela_filacteria" },
+  { key: "Cartela_filacteria", label: "Escritura en la pintura (Iconotexto)", type: "select", vocabKey: "cartela_filacteria" },
   { key: "Tipo relato_visual", label: "Tipo de relato visual", type: "select", vocabKey: "tipo_relato_visual" },
-  { key: "Tipo_gestual", label: "Tipo gestual", type: "select", vocabKey: "tipo_gestual" },
-  { key: "Objetos personaje central", label: "Objetos de personaje central (coma)", type: "text", listId: "dl-objetos" },
+  { key: "Tipo_gestual", label: "Tipo gestual", type: "select", vocabKey: "tipo_gestual", hidden: true },
+  { key: "Objetos personaje central", label: "Objetos de personaje central (coma)", type: "text", listId: "dl-objetos", hidden: true },
   { key: "Complejo_gestual", label: "Complejo gestual", type: "select", vocabKey: "complejo_gestual" },
   { key: "Fisiognomica", label: "Postura corporal", type: "select", vocabKey: "postura_cuerpo" },
-  { key: "Fisiognomica_imagen", label: "Encuadre de la imagen", type: "select", vocabKey: "encuadre_imagen" },
-  { key: "Rostro posición", label: "Posicion del rostro", type: "select", vocabKey: "rostro_posicion" },
-  { key: "Gesto1", label: "Gesto 1", type: "select", vocabList: "gestos" },
-  { key: "Gesto2", label: "Gesto 2", type: "select", vocabList: "gestos" },
-  { key: "Gesto3", label: "Gesto 3", type: "select", vocabList: "gestos" },
+  { key: "Fisiognomica_imagen", label: "Encuadre de la imagen", type: "select", vocabKey: "encuadre_imagen", hidden: true },
+  { key: "Rostro posición", label: "Posicion del rostro", type: "select", vocabKey: "rostro_posicion", hidden: true },
+  { key: "Gesto1", label: "Gesto 1", type: "select", vocabList: "gestos", hidden: true },
+  { key: "Gesto2", label: "Gesto 2", type: "select", vocabList: "gestos", hidden: true },
+  { key: "Gesto3", label: "Gesto 3", type: "select", vocabList: "gestos", hidden: true },
   { key: "colectivo", label: "Colectivo / individual", type: "select", options: ["Personaje colectivo", "Personaje individual", "No aplica"] },
   { key: "Género", label: "Genero", type: "select", options: ["Género masculino", "Género femenino", "Género masculino/femenino", "No aplica"] },
 ];
+
+// Fieldsets completos que por ahora se ocultan de la tarjeta de revisión
+// (los datos igual se clasifican y se exportan; ver nota arriba).
+const MOSTRAR_METADATOS_OPCIONALES = false;
+const MOSTRAR_CATEGORIA = false;
 
 const BOOL_FIELDS = [
   ["Edad: niñez", "Edad: niñez"],
@@ -953,7 +962,7 @@ function renderCategoriaFields(row, cardId) {
 }
 
 function renderFieldGroup(fields, row, cardId) {
-  return fields.map(field => {
+  return fields.filter(field => !field.hidden).map(field => {
     const value = row[field.key] ?? "";
     const inputId = `f-${cardId}-${field.key}`;
     if (field.type === "select") {
@@ -1014,8 +1023,8 @@ function cardHtml(card) {
   const row = card.row || {};
   const duplicate = nombreYaCargado(card.file.name, card.id) ? `<span class="badge duplicado">nombre repetido en esta sesión</span>` : "";
   const bodyContent = (card.status === "listo" || card.status === "guardado") ? `
-    <fieldset><legend>Metadatos opcionales</legend>${renderFieldGroup(ADMIN_FIELDS.map(([key, label]) => ({ key, label, type: "text", listId: `dl-admin-${slug(key)}` })), row, card.id)}</fieldset>
-    <fieldset><legend>Categoría</legend>${renderCategoriaFields(row, card.id)}</fieldset>
+    ${MOSTRAR_METADATOS_OPCIONALES ? `<fieldset><legend>Metadatos opcionales</legend>${renderFieldGroup(ADMIN_FIELDS.map(([key, label]) => ({ key, label, type: "text", listId: `dl-admin-${slug(key)}` })), row, card.id)}</fieldset>` : ""}
+    ${MOSTRAR_CATEGORIA ? `<fieldset><legend>Categoría</legend>${renderCategoriaFields(row, card.id)}</fieldset>` : ""}
     <fieldset><legend>Clasificación sugerida</legend>${renderFieldGroup(CLASS_FIELDS, row, card.id)}</fieldset>
     <fieldset><legend>Edad / presencia / características</legend>${renderBooleanGrid(row, card.id)}</fieldset>
     <fieldset><legend>Escena y personajes</legend>${renderFieldGroup(FINAL_FIELDS, row, card.id)}</fieldset>
