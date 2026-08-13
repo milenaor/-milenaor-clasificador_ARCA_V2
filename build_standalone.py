@@ -263,7 +263,20 @@ const COLUMNAS_CLASIFICACION = [
 ];
 
 function fieldnames() {
-  return ["archivo_imagen", ...COLUMNAS_ADMINISTRATIVAS, ...COLUMNAS_CLASIFICACION, "notas_para_revision_humana"];
+  // El CSV descargado solo trae las columnas visibles en la interfaz: si un
+  // campo esta oculto (fieldset MOSTRAR_* en false, o "hidden: true" en
+  // CLASS_FIELDS) no se incluye, aunque igual se haya clasificado con IA.
+  const cols = ["archivo_imagen"];
+  if (MOSTRAR_METADATOS_OPCIONALES) cols.push(...COLUMNAS_ADMINISTRATIVAS);
+  if (MOSTRAR_CATEGORIA) cols.push("Categoria1", "Categoria2", "Categoria3", "Categoria4", "Categoria5", "Categoria6");
+  const ocultosClasificacion = new Set(CLASS_FIELDS.filter(f => f.hidden).map(f => f.key));
+  COLUMNAS_CLASIFICACION.forEach(col => {
+    if (col.startsWith("Categoria")) return; // ya se resolvio arriba segun MOSTRAR_CATEGORIA
+    if (ocultosClasificacion.has(col)) return;
+    cols.push(col);
+  });
+  cols.push("notas_para_revision_humana");
+  return cols;
 }
 
 const CLASSIFY_TOOL = {
